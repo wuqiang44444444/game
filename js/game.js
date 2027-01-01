@@ -447,10 +447,10 @@ let view = null;
 
     if (state.waveActive) {
       state.spawnTimer -= dt;
-      if (state.spawnQueue.length && state.spawnTimer <= 0) {
+      while (state.spawnQueue.length && state.spawnTimer <= 0) {
         const next = state.spawnQueue.shift();
         spawnEnemy(next.type);
-        state.spawnTimer = next.gap;
+        state.spawnTimer += next.gap;
       }
     }
 
@@ -1040,8 +1040,10 @@ let view = null;
     state.mode = "hero";
   });
   ui.btnWave.addEventListener("click", startWave);
+  const SPEEDS = [1, 2, 3, 5, 10, 20, 50, 100];
   ui.btnSpeed.addEventListener("click", () => {
-    state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 3 : 1;
+    const i = SPEEDS.indexOf(state.speed);
+    state.speed = SPEEDS[(i + 1) % SPEEDS.length];
     syncHud();
   });
   function togglePause() {
@@ -1107,10 +1109,17 @@ let view = null;
   });
 
   let last = performance.now();
+  const SIM_STEP = 1 / 40;
   function loop(now) {
-    const raw = Math.min(0.05, (now - last) / 1000);
+    const raw = Math.min(0.1, (now - last) / 1000);
     last = now;
-    update(raw * state.speed);
+    let remain = raw * state.speed;
+    while (remain > 0) {
+      const dt = Math.min(SIM_STEP, remain);
+      update(dt);
+      remain -= dt;
+      if (state.mode !== "play" || state.paused) break;
+    }
     draw();
     requestAnimationFrame(loop);
   }
@@ -1138,7 +1147,10 @@ let view = null;
         waveActive: state.waveActive,
         towers: state.towers.length,
         enemies: state.enemies.length,
+        queued: state.spawnQueue.length,
         kills: state.kills,
+        speed: state.speed,
+        time: state.time,
         hero: state.hero && { id: state.hero.id, hp: state.hero.hp, level: state.hero.level, x: state.hero.x, y: state.hero.y, q: state.hero.q, w: state.hero.w },
         paused: state.paused,
       };

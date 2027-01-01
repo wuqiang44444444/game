@@ -149,16 +149,16 @@
   };
 
   const WAVES = [
-    [{ type: "yellow", count: 10, gap: 0.7 }],
-    [{ type: "yellow", count: 12, gap: 0.55 }, { type: "mite", count: 6, gap: 0.4 }],
-    [{ type: "orc", count: 8, gap: 0.75 }, { type: "yellow", count: 8, gap: 0.5 }],
-    [{ type: "mite", count: 16, gap: 0.32 }, { type: "orc", count: 6, gap: 0.7 }],
-    [{ type: "iron", count: 8, gap: 0.85 }, { type: "yellow", count: 10, gap: 0.45 }],
-    [{ type: "beast", count: 1, gap: 1 }, { type: "orc", count: 8, gap: 0.55 }, { type: "mite", count: 8, gap: 0.35 }],
-    [{ type: "mage", count: 8, gap: 0.6 }, { type: "iron", count: 6, gap: 0.8 }],
-    [{ type: "mite", count: 18, gap: 0.28 }, { type: "mage", count: 8, gap: 0.5 }, { type: "orc", count: 8, gap: 0.6 }],
-    [{ type: "iron", count: 10, gap: 0.7 }, { type: "mage", count: 8, gap: 0.5 }, { type: "beast", count: 1, gap: 1 }],
-    [{ type: "dong", count: 1, gap: 1 }, { type: "iron", count: 8, gap: 0.65 }, { type: "mite", count: 14, gap: 0.3 }, { type: "mage", count: 6, gap: 0.5 }],
+    [{ type: "yellow", count: 14, gap: 0.7 }],
+    [{ type: "yellow", count: 16, gap: 0.55 }, { type: "mite", count: 8, gap: 0.4 }],
+    [{ type: "orc", count: 11, gap: 0.75 }, { type: "yellow", count: 11, gap: 0.5 }],
+    [{ type: "mite", count: 22, gap: 0.32 }, { type: "orc", count: 8, gap: 0.7 }],
+    [{ type: "iron", count: 11, gap: 0.85 }, { type: "yellow", count: 14, gap: 0.45 }],
+    [{ type: "beast", count: 1, gap: 1 }, { type: "orc", count: 11, gap: 0.55 }, { type: "mite", count: 11, gap: 0.35 }],
+    [{ type: "mage", count: 11, gap: 0.6 }, { type: "iron", count: 8, gap: 0.8 }],
+    [{ type: "mite", count: 24, gap: 0.28 }, { type: "mage", count: 11, gap: 0.5 }, { type: "orc", count: 11, gap: 0.6 }],
+    [{ type: "iron", count: 14, gap: 0.7 }, { type: "mage", count: 11, gap: 0.5 }, { type: "beast", count: 1, gap: 1 }],
+    [{ type: "dong", count: 1, gap: 1 }, { type: "iron", count: 11, gap: 0.65 }, { type: "mite", count: 18, gap: 0.3 }, { type: "mage", count: 8, gap: 0.5 }],
   ];
 
   global.TD_CONFIG = { TILE, COLS, ROWS, PATH, TOWERS, HEROES, ENEMIES, WAVES };

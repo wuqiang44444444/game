@@ -28,6 +28,8 @@ const MODEL_FILES = {
   rock: "rock",
   lantern: "lantern",
   grass: "grass",
+  flower: "flower",
+  pebble: "pebble",
   path: "path_tile",
 };
 
@@ -55,7 +57,7 @@ function canvasTexture(draw, size, repeatX, repeatY) {
 
 function makeGrassTexture() {
   return canvasTexture((ctx, size) => {
-    ctx.fillStyle = "#3a6432";
+    ctx.fillStyle = "#3f6c34";
     ctx.fillRect(0, 0, size, size);
     for (let i = 0; i < 14000; i++) {
       const x = hash(i * 1.7) * size;
@@ -82,6 +84,23 @@ function makeGrassTexture() {
       ctx.fillStyle = `rgba(46, 78, 36, ${0.18 + hash(i) * 0.2})`;
       ctx.beginPath();
       ctx.ellipse(x, y, 10 + hash(i * 3) * 18, 6 + hash(i * 5) * 10, hash(i) * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 70; i++) {
+      const x = hash(i * 29.1) * size;
+      const y = hash(i * 31.7 + 4) * size;
+      ctx.strokeStyle = `rgba(${70 + hash(i) * 40}, ${110 + hash(i * 2) * 50}, ${40 + hash(i * 3) * 20}, 0.55)`;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (hash(i * 4) - 0.5) * 6, y - 5 - hash(i * 5) * 6);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 28; i++) {
+      const x = hash(i * 41.2) * size;
+      const y = hash(i * 43.8 + 2) * size;
+      ctx.fillStyle = hash(i) > 0.5 ? "rgba(214, 92, 110, 0.7)" : "rgba(230, 196, 72, 0.7)";
+      ctx.beginPath();
+      ctx.arc(x, y, 1.6, 0, Math.PI * 2);
       ctx.fill();
     }
   }, 512, 9, 6);
@@ -184,14 +203,14 @@ export async function createView(canvas, config, pathTiles) {
   scene.fog = new THREE.Fog(0xc9b48a, 34, 72);
   scene.add(makeSky());
 
-  const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 160);
+  const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 160);
   const camTarget = new THREE.Vector3(10, 0.3, 5.05);
-  const camHome = new THREE.Vector3(10.0, 14.4, 17.0);
+  const camHome = new THREE.Vector3(10.0, 13.8, 16.4);
   camera.position.copy(camHome);
   camera.lookAt(camTarget);
 
-  scene.add(new THREE.HemisphereLight(0xe7f2ff, 0x4a3a24, 0.72));
-  const sun = new THREE.DirectionalLight(0xffe2b0, 2.15);
+  scene.add(new THREE.HemisphereLight(0xf2f6ff, 0x5a4630, 0.95));
+  const sun = new THREE.DirectionalLight(0xffe6bc, 1.85);
   sun.position.set(7, 18, 9);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -288,7 +307,7 @@ export async function createView(canvas, config, pathTiles) {
         const kind = h === 0 ? "tree" : h === 4 ? "treeOak" : "treeDead";
         const tree = cloneModel(protos[kind]);
         tree.position.set(0, 0, 0);
-        tree.scale.setScalar(0.95 + ((c + r) % 3) * 0.1);
+        tree.scale.setScalar(1.45 + ((c + r) % 3) * 0.12);
         tree.rotation.y = (c * 0.7 + r) % 6;
         group.add(tree);
       } else if (h === 2 || h === 8) {
@@ -301,16 +320,51 @@ export async function createView(canvas, config, pathTiles) {
         rock.position.set(0.08, 0, -0.06);
         rock.rotation.y = c * 0.4;
         group.add(rock);
-      } else if (h === 1 || h === 11) {
+      } else if (h === 1 || h === 6 || h === 11 || h === 14) {
         const tuft = cloneModel(protos.grass);
         tuft.position.set(-0.1, 0, 0.08);
-        tuft.scale.setScalar(1.1);
+        tuft.scale.setScalar(1.15);
         group.add(tuft);
-        if (h === 11) {
-          const tuft2 = cloneModel(protos.grass);
-          tuft2.position.set(0.16, 0, -0.12);
-          tuft2.rotation.y = 1.2;
-          group.add(tuft2);
+        const tuft2 = cloneModel(protos.grass);
+        tuft2.position.set(0.16, 0, -0.12);
+        tuft2.rotation.y = 1.2;
+        tuft2.scale.setScalar(0.9);
+        group.add(tuft2);
+        if (h === 6 || h === 14) {
+          const flower = cloneModel(protos.flower);
+          flower.position.set(0.02, 0, 0.04);
+          flower.scale.setScalar(1.15);
+          group.add(flower);
+        }
+      } else if (h === 3 || h === 12 || h === 15) {
+        const pebble = cloneModel(protos.pebble);
+        pebble.position.set(((c % 3) - 1) * 0.1, 0, ((r % 3) - 1) * 0.08);
+        pebble.rotation.y = c * 0.5;
+        group.add(pebble);
+        const tuft = cloneModel(protos.grass);
+        tuft.position.set(-0.14, 0, 0.1);
+        tuft.scale.setScalar(0.95);
+        group.add(tuft);
+        const flower = cloneModel(protos.flower);
+        flower.position.set(0.12, 0, -0.08);
+        flower.scale.setScalar(1.05);
+        group.add(flower);
+      } else {
+        const tuft = cloneModel(protos.grass);
+        tuft.position.set(((c % 3) - 1) * 0.12, 0, ((r % 3) - 1) * 0.1);
+        tuft.scale.setScalar(0.8 + (h % 3) * 0.12);
+        tuft.rotation.y = c * 0.6;
+        group.add(tuft);
+        if (h % 2 === 0) {
+          const pebble = cloneModel(protos.pebble);
+          pebble.position.set(0.16, 0, -0.12);
+          pebble.rotation.y = r * 0.4;
+          group.add(pebble);
+        } else {
+          const flower = cloneModel(protos.flower);
+          flower.position.set(-0.08, 0, 0.12);
+          flower.scale.setScalar(0.95);
+          group.add(flower);
         }
       }
       if (group.children.length) {
@@ -432,11 +486,38 @@ export async function createView(canvas, config, pathTiles) {
     if (!mesh) {
       mesh = cloneModel(protos[enemy.type]);
       const boss = config.ENEMIES[enemy.type].boss;
-      mesh.scale.setScalar(boss ? 2.35 : 2.05);
+      mesh.scale.setScalar(boss ? 2.25 : 1.95);
       unitLayer.add(mesh);
       enemyMeshes.set(enemy.id, mesh);
     }
     return mesh;
+  }
+
+  function swingPart(mesh, name, value) {
+    const part = mesh.getObjectByName(name);
+    if (part) part.rotation.x = value;
+  }
+
+  function animateRig(mesh, time, moving, seed) {
+    const amp = moving ? 0.62 : 0.1;
+    const rate = moving ? 9.5 : 2.1;
+    const swing = Math.sin(time * rate + seed) * amp;
+    swingPart(mesh, "leg_l", swing);
+    swingPart(mesh, "leg_r", -swing);
+    swingPart(mesh, "greave_l", swing);
+    swingPart(mesh, "greave_r", -swing);
+    swingPart(mesh, "boot_l", swing);
+    swingPart(mesh, "boot_r", -swing);
+    swingPart(mesh, "arm_l", -swing * 0.7);
+    swingPart(mesh, "arm_r", swing * 0.55);
+    swingPart(mesh, "hand_l", -swing * 0.7);
+    swingPart(mesh, "hand_r", swing * 0.55);
+    swingPart(mesh, "cape", Math.sin(time * (moving ? 6.2 : 1.6) + seed) * (moving ? 0.18 : 0.06));
+    swingPart(mesh, "haft", Math.sin(time * (moving ? 5.4 : 1.4) + seed) * (moving ? 0.08 : 0.03));
+    swingPart(mesh, "staff", Math.sin(time * (moving ? 5.4 : 1.4) + seed) * (moving ? 0.1 : 0.04));
+    swingPart(mesh, "spear", Math.sin(time * (moving ? 5.8 : 1.5) + seed) * (moving ? 0.1 : 0.03));
+    swingPart(mesh, "fan", Math.sin(time * (moving ? 4.8 : 1.8) + seed) * (moving ? 0.16 : 0.08));
+    mesh.userData.bob = moving ? Math.abs(Math.sin(time * rate + seed)) * 0.05 : Math.sin(time * 2.1 + seed) * 0.02;
   }
 
   function setFlash(mesh, on) {
@@ -529,9 +610,10 @@ export async function createView(canvas, config, pathTiles) {
       const mesh = ensureEnemy(enemy);
       const w = simToWorld(enemy.x, enemy.y);
       mesh.position.set(w.x, 0, w.z);
-      mesh.position.y = Math.sin(state.time * 8 + enemy.id) * 0.03;
       const ahead = simToWorld(enemy.x + 4, enemy.y);
       mesh.lookAt(ahead.x, 0, ahead.z);
+      animateRig(mesh, state.time, true, enemy.id);
+      mesh.position.y = mesh.userData.bob || 0;
       setFlash(mesh, enemy.hitFlash > 0);
     });
 
@@ -539,14 +621,17 @@ export async function createView(canvas, config, pathTiles) {
       if (heroId !== state.hero.id) {
         if (heroMesh) unitLayer.remove(heroMesh);
         heroMesh = cloneModel(protos[state.hero.id]);
-        heroMesh.scale.setScalar(2.35);
+        heroMesh.scale.setScalar(2.0);
         unitLayer.add(heroMesh);
         heroId = state.hero.id;
       }
       const w = simToWorld(state.hero.x, state.hero.y);
+      const moving = Math.hypot((state.hero.tx ?? state.hero.x) - state.hero.x, (state.hero.ty ?? state.hero.y) - state.hero.y) > 2;
       heroMesh.position.set(w.x, 0, w.z);
       heroMesh.visible = true;
       heroMesh.rotation.y = state.hero.facing >= 0 ? Math.PI / 2 : -Math.PI / 2;
+      animateRig(heroMesh, state.time, moving && !state.hero.dead, 1.7);
+      heroMesh.position.y = heroMesh.userData.bob || 0;
       heroMesh.traverse((obj) => {
         if (obj.isMesh && obj.material) {
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
