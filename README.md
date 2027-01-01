@@ -12,6 +12,8 @@ python3 -m http.server 8080
 
 浏览器打开 [http://127.0.0.1:8080](http://127.0.0.1:8080)。请用本地静态服务打开，不要直接双击 `index.html`。无需登录，也没有后端。
 
+若用 Blender 重新导出模型，再运行 `python3 tools/compress_models.py`，把 GLB 贴图压回 JPEG。
+
 ## 怎么玩
 
 1. 点「出征」，先选简单、中等或难，再选择关羽·星刃、吉安娜·相位或诸葛亮·量子。

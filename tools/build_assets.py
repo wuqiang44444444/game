@@ -323,6 +323,7 @@ def export(name):
     path = os.path.join(OUT, name + ".glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_apply=True, export_yup=True)
     print("exported", path)
+    print("recompress with: python3 tools/compress_models.py")
 
 
 def pivot_at(obj_name, loc):
