@@ -229,5 +229,20 @@
     },
   };
 
-  global.TD_CONFIG = { TILE, COLS, ROWS, PATH, TOWERS, HEROES, ENEMIES, WAVES, DIFFICULTIES };
+  const ITEMS = {
+    blade: { id: "blade", name: "青龙佩", cost: 90, desc: "英雄伤害提高 18%。" },
+    armor: { id: "armor", name: "玄甲", cost: 80, desc: "英雄生命上限提高 80。" },
+    seal: { id: "seal", name: "星盘印", cost: 110, desc: "英雄技能冷却缩短 15%。" },
+  };
+
+  const SETS = [
+    { id: "three", name: "三国连营", need: ["repeater", "beacon"], mul: 1.08, desc: "连弩与烽火台同在，塔伤 +8%。" },
+    { id: "rift", name: "裂隙双仪", need: ["arcane", "frost"], mul: 1.08, desc: "奥术与寒霜同在，塔伤 +8%。" },
+    { id: "star", name: "星海阵列", need: ["plasma"], mul: 1.05, desc: "等离子炮入阵，塔伤 +5%。" },
+    { id: "full", name: "五方齐备", need: ["repeater", "arcane", "plasma", "frost", "beacon"], mul: 1.12, desc: "五类塔齐备，塔伤再 +12%。" },
+  ];
+
+  const MERIT_STARS = [10, 24, 44, 70];
+
+  global.TD_CONFIG = { TILE, COLS, ROWS, PATH, TOWERS, HEROES, ENEMIES, WAVES, DIFFICULTIES, ITEMS, SETS, MERIT_STARS };
 })(window);

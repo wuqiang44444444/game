@@ -127,6 +127,7 @@ def make_painted_image(name, color, kind, size=512):
                     shade *= 0.9
             else:
                 shade = 0.88 + n * 0.16
+            shade = 0.5 + (shade - 0.5) * 1.38
             i = (y * size + x) * 4
             pixels[i] = max(0.0, min(1.0, color[0] * shade + tint[0]))
             pixels[i + 1] = max(0.0, min(1.0, color[1] * shade + tint[1]))
@@ -456,9 +457,9 @@ def build_repeater():
     stone = mat("stone", (0.48, 0.42, 0.33), roughness=0.82)
     wood = mat("wood", (0.42, 0.23, 0.09), roughness=0.58)
     dark = mat("darkwood", (0.16, 0.09, 0.04), roughness=0.52)
-    red = mat("lacquer", (0.62, 0.08, 0.07), roughness=0.36)
-    gold = mat("gold", (0.8, 0.6, 0.16), metallic=0.7, roughness=0.3)
-    tile = mat("tile", (0.42, 0.16, 0.12), roughness=0.48)
+    red = mat("lacquer", (0.78, 0.1, 0.08), roughness=0.34)
+    gold = mat("gold", (0.92, 0.7, 0.18), metallic=0.7, roughness=0.28)
+    tile = mat("tile", (0.62, 0.14, 0.1), roughness=0.42)
     iron = mat("iron", (0.46, 0.46, 0.48), metallic=0.28, roughness=0.36)
     cube("plinth", (0, 0, 0.08), (0.96, 0.96, 0.08), stone, bev=0.018)
     cube("base", (0, 0, 0.24), (0.76, 0.76, 0.1), stone, bev=0.014)
@@ -472,9 +473,9 @@ def build_repeater():
     cube("rail_b", (0, -0.48, 0.68), (0.74, 0.035, 0.1), red, bev=0.005)
     cube("rail_l", (-0.48, 0, 0.68), (0.035, 0.74, 0.1), red, bev=0.005)
     cube("rail_r", (0.48, 0, 0.68), (0.035, 0.74, 0.1), red, bev=0.005)
-    roof("roof", (0, 0, 1.64), 1.16, 0.98, tile, rise=0.28)
-    cube("ridge_gold", (0, 0, 1.94), (0.2, 0.78, 0.045), gold, bev=0.005)
-    cube("banner", (-0.7, 0.08, 1.24), (0.022, 0.22, 0.4), red, bev=0.003)
+    roof("roof", (0, 0, 1.64), 1.22, 1.04, tile, rise=0.32)
+    cube("ridge_gold", (0, 0, 1.98), (0.24, 0.86, 0.055), gold, bev=0.005)
+    cube("banner", (-0.74, 0.08, 1.24), (0.028, 0.28, 0.48), red, bev=0.003)
     for i, (x, y) in enumerate(((-0.3, 0.38), (0.3, 0.38), (-0.3, -0.38), (0.3, -0.38), (0, 0.38), (0, -0.38))):
         sphere("rail_rivet" + str(i), (x, y, 0.74), 0.018, gold, seg=8)
     cube("banner_gold", (-0.7, 0.08, 1.46), (0.024, 0.24, 0.03), gold, bev=0.003)
@@ -489,10 +490,10 @@ def build_repeater():
 
 def build_arcane():
     reset()
-    stone = mat("stone", (0.34, 0.28, 0.42), roughness=0.68)
-    dark = mat("dark", (0.14, 0.1, 0.22), roughness=0.58)
-    crystal = mat("crystal", (0.46, 0.26, 0.78), metallic=0.08, roughness=0.22, emission=(0.28, 0.12, 0.7), emit=0.42)
-    glow = mat("glow", (0.58, 0.4, 0.88), emission=(0.36, 0.2, 0.78), emit=0.55, roughness=0.22)
+    stone = mat("stone", (0.38, 0.28, 0.52), roughness=0.62)
+    dark = mat("dark", (0.12, 0.08, 0.24), roughness=0.54)
+    crystal = mat("crystal", (0.62, 0.32, 0.96), metallic=0.08, roughness=0.2, emission=(0.42, 0.16, 0.92), emit=0.72)
+    glow = mat("glow", (0.72, 0.48, 1.0), emission=(0.5, 0.26, 0.98), emit=0.85, roughness=0.2)
     gold = mat("gold", (0.74, 0.56, 0.2), metallic=0.66, roughness=0.32)
     wood = mat("wood", (0.28, 0.16, 0.1), roughness=0.58)
     cyl("plinth", (0, 0, 0.1), 0.86, 0.2, dark, verts=12)
@@ -524,7 +525,7 @@ def build_arcane():
         ang = i * math.tau / 8
         cube("merlon", (math.cos(ang) * 0.4, math.sin(ang) * 0.4, 1.88), (0.1, 0.08, 0.1), stone, rot=(0, 0, ang), bev=0.004)
     ico("core", (0, 0, 2.08), 0.16, glow, sub=2)
-    cone("spire", (0, 0, 2.28), 0.12, 0.36, crystal, verts=6)
+    cone("spire", (0, 0, 2.34), 0.15, 0.46, crystal, verts=6)
     for a in (0.4, 2.5, 4.6):
         cone("shard", (math.cos(a) * 0.22, math.sin(a) * 0.22, 2.12), 0.05, 0.28, crystal, rot=(0.35, 0, a), verts=5)
     torus("orbit", (0, 0, 2.02), 0.42, 0.02, gold, rot=(math.radians(68), 0.25, 0))
@@ -537,7 +538,7 @@ def build_plasma():
     reset()
     metal = mat("metal", (0.42, 0.5, 0.56), metallic=0.28, roughness=0.34)
     dark = mat("dark", (0.16, 0.2, 0.24), metallic=0.22, roughness=0.38)
-    cyan = mat("cyan", (0.15, 0.82, 0.96), metallic=0.12, roughness=0.22, emission=(0.18, 0.86, 1.0), emit=1.15)
+    cyan = mat("cyan", (0.18, 0.92, 1.0), metallic=0.12, roughness=0.18, emission=(0.2, 0.95, 1.0), emit=1.55)
     panel = mat("panel", (0.5, 0.58, 0.64), metallic=0.22, roughness=0.34)
     cyl("foot", (0, 0, 0.07), 0.82, 0.14, dark, verts=16)
     for a in (0.4, 2.5, 4.6):
@@ -580,8 +581,8 @@ def build_frost():
     reset()
     stone = mat("stone", (0.3, 0.38, 0.44), roughness=0.68)
     wood = mat("wood", (0.3, 0.2, 0.12), roughness=0.68)
-    ice = mat("ice", (0.62, 0.86, 0.96), metallic=0.04, roughness=0.2, emission=(0.28, 0.62, 0.9), emit=0.45)
-    deep = mat("deep", (0.22, 0.52, 0.82), roughness=0.24, emission=(0.12, 0.38, 0.8), emit=0.35)
+    ice = mat("ice", (0.72, 0.94, 1.0), metallic=0.04, roughness=0.16, emission=(0.34, 0.74, 1.0), emit=0.72)
+    deep = mat("deep", (0.18, 0.58, 0.92), roughness=0.2, emission=(0.14, 0.46, 0.92), emit=0.55)
     bone = mat("bone", (0.84, 0.8, 0.68), roughness=0.48)
     cyl("plinth", (0, 0, 0.1), 0.74, 0.2, stone, verts=12)
     for a in range(8):
@@ -597,9 +598,9 @@ def build_frost():
     cube("mask_brow", (0, 0.22, 1.22), (0.2, 0.03, 0.04), bone, bev=0.003)
     sphere("eye_l", (-0.06, 0.25, 1.16), 0.038, ice, seg=8)
     sphere("eye_r", (0.06, 0.25, 1.16), 0.038, ice, seg=8)
-    cone("main", (0, 0, 1.92), 0.22, 0.78, ice, verts=6)
-    cone("shard_a", (0.34, 0.1, 1.42), 0.1, 0.52, deep, rot=(0.35, 0.2, 0.4), verts=5)
-    cone("shard_b", (-0.32, -0.12, 1.36), 0.09, 0.48, ice, rot=(-0.3, 0.15, -0.5), verts=5)
+    cone("main", (0, 0, 1.98), 0.26, 0.9, ice, verts=6)
+    cone("shard_a", (0.36, 0.1, 1.46), 0.12, 0.6, deep, rot=(0.35, 0.2, 0.4), verts=5)
+    cone("shard_b", (-0.34, -0.12, 1.4), 0.11, 0.56, ice, rot=(-0.3, 0.15, -0.5), verts=5)
     cone("shard_c", (0.04, -0.34, 1.5), 0.08, 0.4, deep, rot=(-0.45, 0, 0), verts=5)
     cone("shard_d", (-0.08, 0.32, 1.54), 0.08, 0.38, ice, rot=(0.5, 0.1, 0.2), verts=5)
     ico("rime", (0.12, 0.08, 1.7), 0.08, ice, sub=1)
@@ -614,8 +615,8 @@ def build_beacon():
     wood = mat("wood", (0.38, 0.2, 0.08), roughness=0.62)
     red = mat("red", (0.64, 0.1, 0.08), roughness=0.42)
     gold = mat("gold", (0.8, 0.56, 0.16), metallic=0.55, roughness=0.32)
-    fire = mat("fire", (1.0, 0.42, 0.08), emission=(1.0, 0.38, 0.05), emit=3.4, roughness=0.38)
-    ember = mat("ember", (1.0, 0.72, 0.22), emission=(1.0, 0.55, 0.1), emit=2.1)
+    fire = mat("fire", (1.0, 0.48, 0.08), emission=(1.0, 0.42, 0.06), emit=4.2, roughness=0.34)
+    ember = mat("ember", (1.0, 0.78, 0.24), emission=(1.0, 0.62, 0.12), emit=2.6)
     cube("plinth", (0, 0, 0.08), (0.9, 0.9, 0.08), stone, bev=0.016)
     cube("step", (0, 0.5, 0.08), (0.28, 0.16, 0.06), stone, bev=0.006)
     cyl("shaft", (0, 0, 0.82), 0.36, 1.36, stone, verts=12)
@@ -643,9 +644,9 @@ def build_beacon():
         cube("post_cap", (x, y, 2.08), (0.07, 0.07, 0.03), gold, bev=0.003)
     roof("cap", (0, 0, 2.14), 0.88, 0.88, gold, rise=0.18)
     cyl("bowl", (0, 0, 1.8), 0.26, 0.14, gold, verts=16)
-    cone("flame", (0, 0, 2.14), 0.16, 0.46, fire, verts=8)
-    sphere("ember", (0.05, 0.02, 2.28), 0.06, ember, seg=8)
-    cube("banner", (0.52, 0, 1.34), (0.022, 0.24, 0.44), red, bev=0.003)
+    cone("flame", (0, 0, 2.2), 0.2, 0.58, fire, verts=8)
+    sphere("ember", (0.05, 0.02, 2.36), 0.075, ember, seg=8)
+    cube("banner", (0.56, 0, 1.34), (0.028, 0.3, 0.52), red, bev=0.003)
     cube("banner_gold", (0.52, 0, 1.56), (0.024, 0.26, 0.03), gold, bev=0.003)
     join_all("beacon", smooth=False)
     export("tower_beacon")
@@ -653,11 +654,11 @@ def build_beacon():
 
 def build_hero_guanyu():
     reset()
-    cloth = mat("cloth", (0.08, 0.4, 0.24), roughness=0.48)
-    gold = mat("gold", (0.72, 0.52, 0.14), metallic=0.28, roughness=0.34)
-    skin = mat("skin", (0.78, 0.3, 0.22), roughness=0.46)
-    hair = mat("hair", (0.06, 0.04, 0.03), roughness=0.62)
-    blade = mat("blade", (0.86, 0.88, 0.9), metallic=0.28, roughness=0.3)
+    cloth = mat("cloth", (0.06, 0.52, 0.28), roughness=0.44)
+    gold = mat("gold", (0.9, 0.68, 0.16), metallic=0.28, roughness=0.3)
+    skin = mat("skin", (0.86, 0.32, 0.22), roughness=0.44)
+    hair = mat("hair", (0.05, 0.03, 0.02), roughness=0.58)
+    blade = mat("blade", (0.94, 0.96, 0.98), metallic=0.28, roughness=0.24)
     person(cloth, cloth, skin, gold, bulk=1.28, tall=1.18, face_z=1.22)
     cube("chest_gold", (0, 0.16, 1.08), (0.22, 0.04, 0.1), gold, bev=0.004)
     cube("beard", (0, 0.2, 0.92), (0.11, 0.06, 0.4), hair, bev=0.006)
@@ -666,10 +667,10 @@ def build_hero_guanyu():
     cube("helm_brim", (0, 0.04, 1.48), (0.34, 0.34, 0.038), gold, bev=0.004)
     cube("helm_crest", (0, 0.02, 1.68), (0.07, 0.26, 0.09), cloth, bev=0.004)
     cone("plume", (0, -0.04, 1.92), 0.11, 0.58, cloth, verts=8)
-    cube("cape", (0, -0.22, 0.72), (0.32, 0.035, 0.52), cloth, bev=0.006)
-    cube("sash", (0.02, 0.18, 0.72), (0.12, 0.045, 0.34), gold, bev=0.004)
-    cyl("haft", (0.7, 0.08, 1.22), 0.052, 2.25, gold, rot=(0.06, 0, 0), verts=10)
-    crescent("crescent", (0.88, 0.1, 2.18), blade, radius=0.52, thick=0.08, rot=(0.12, 0.08, 0.7))
+    cube("cape", (0, -0.26, 0.72), (0.42, 0.04, 0.62), cloth, bev=0.006)
+    cube("sash", (0.02, 0.18, 0.72), (0.14, 0.05, 0.38), gold, bev=0.004)
+    cyl("haft", (0.7, 0.08, 1.22), 0.058, 2.25, gold, rot=(0.06, 0, 0), verts=10)
+    crescent("crescent", (0.9, 0.1, 2.2), blade, radius=0.62, thick=0.1, rot=(0.12, 0.08, 0.7))
     cube("hook", (0.7, 0.34, 2.02), (0.045, 0.16, 0.16), blade, rot=(0.35, 0, 0.15), bev=0.003)
     cone("spike", (0.7, 0.08, 2.4), 0.05, 0.26, blade, verts=6)
     export_rig("hero_guanyu")
@@ -677,7 +678,7 @@ def build_hero_guanyu():
 
 def build_hero_jaina():
     reset()
-    robe = mat("robe", (0.2, 0.4, 0.8), roughness=0.44)
+    robe = mat("robe", (0.16, 0.42, 0.92), roughness=0.4)
     trim = mat("trim", (0.88, 0.92, 0.96), roughness=0.38)
     ice = mat("ice", (0.66, 0.9, 1.0), emission=(0.38, 0.76, 1.0), emit=1.35, roughness=0.16)
     skin = mat("skin", (0.93, 0.8, 0.7), roughness=0.44)
@@ -699,7 +700,7 @@ def build_hero_jaina():
 
 def build_hero_zhuge():
     reset()
-    robe = mat("robe", (0.84, 0.74, 0.4), roughness=0.46)
+    robe = mat("robe", (0.92, 0.78, 0.32), roughness=0.42)
     white = mat("white", (0.93, 0.91, 0.84), roughness=0.4)
     skin = mat("skin", (0.9, 0.74, 0.58), roughness=0.46)
     ink = mat("ink", (0.08, 0.07, 0.06), roughness=0.52)
@@ -722,7 +723,7 @@ def build_hero_zhuge():
 def build_enemy_yellow():
     reset()
     cloth = mat("cloth", (0.5, 0.34, 0.14), roughness=0.6)
-    yellow = mat("yellow", (0.92, 0.74, 0.16), roughness=0.46)
+    yellow = mat("yellow", (0.98, 0.8, 0.12), roughness=0.42)
     skin = mat("skin", (0.82, 0.62, 0.44), roughness=0.5)
     wood = mat("wood", (0.34, 0.2, 0.08), roughness=0.62)
     iron = mat("iron", (0.42, 0.42, 0.4), metallic=0.55, roughness=0.38)
@@ -1138,15 +1139,15 @@ def build_lantern():
 def build_flower():
     reset()
     stem = mat("stem", (0.16, 0.38, 0.14), roughness=0.7)
-    petal = mat("petal", (0.86, 0.28, 0.42), roughness=0.45)
-    petal2 = mat("petal2", (0.92, 0.78, 0.22), roughness=0.45)
+    petal = mat("petal", (0.94, 0.22, 0.4), roughness=0.4)
+    petal2 = mat("petal2", (0.98, 0.84, 0.18), roughness=0.4)
     heart = mat("heart", (0.95, 0.86, 0.3), roughness=0.4)
     blooms = ((-0.06, 0.02, petal), (0.07, -0.03, petal2), (0.0, 0.06, petal), (-0.02, -0.07, petal2), (0.05, 0.05, petal))
     for i, (x, y, m) in enumerate(blooms):
         cyl("stem" + str(i), (x, y, 0.1), 0.008, 0.2, stem, verts=8)
         for p in range(8):
             ang = p * math.tau / 8
-            sphere("petal", (x + math.cos(ang) * 0.032, y + math.sin(ang) * 0.032, 0.22), 0.016, m, seg=8)
+            sphere("petal", (x + math.cos(ang) * 0.042, y + math.sin(ang) * 0.042, 0.24), 0.022, m, seg=8)
         sphere("heart" + str(i), (x, y, 0.225), 0.014, heart, seg=8)
         sphere("leaf" + str(i), (x + 0.03, y, 0.12), 0.02, stem, scale=(1.4, 0.5, 0.3), seg=8)
     join_all("flower")
@@ -1168,28 +1169,28 @@ def build_pebble():
 
 def build_grass():
     reset()
-    blade = mat("blade", (0.2, 0.46, 0.16), roughness=0.7)
-    blade2 = mat("blade2", (0.28, 0.52, 0.18), roughness=0.66)
+    blade = mat("blade", (0.16, 0.5, 0.14), roughness=0.64)
+    blade2 = mat("blade2", (0.34, 0.62, 0.16), roughness=0.6)
     blades = []
     for i in range(28):
         ang = i * 0.7
         blades.append((
             math.cos(ang) * (0.02 + (i % 5) * 0.012),
             math.sin(ang) * (0.02 + (i % 4) * 0.012),
-            0.16 + (i % 6) * 0.028,
+            0.22 + (i % 6) * 0.036,
             blade if i % 2 == 0 else blade2,
         ))
     for i, (x, y, h, m) in enumerate(blades):
-        cone("g" + str(i), (x, y, h * 0.5), 0.016, h, m, rot=(0.18 * ((i % 5) - 2), 0.12 * (i % 3), 0), verts=6)
+        cone("g" + str(i), (x, y, h * 0.5), 0.022, h, m, rot=(0.18 * ((i % 5) - 2), 0.12 * (i % 3), 0), verts=6)
     join_all("grass")
     export("grass")
 
 
 def build_path():
     reset()
-    stone = mat("stone", (0.52, 0.44, 0.32), roughness=0.76)
-    dark = mat("dark", (0.34, 0.27, 0.18), roughness=0.8)
-    edge = mat("edge", (0.46, 0.36, 0.22), roughness=0.7)
+    stone = mat("stone", (0.68, 0.58, 0.4), roughness=0.7)
+    dark = mat("dark", (0.22, 0.16, 0.1), roughness=0.84)
+    edge = mat("edge", (0.5, 0.38, 0.22), roughness=0.68)
     cube("bed", (0, 0, 0.025), (0.49, 0.49, 0.025), dark, bev=0.004)
     stones = (
         (-0.24, -0.22, 0.2, 0.16, 0.12),

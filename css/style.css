@@ -34,6 +34,11 @@ button.big { padding: 12px 28px; font-size: 18px; }
 .stat.lives b { color: var(--crimson); }
 .stat.wave b { color: var(--cyan); }
 .stat.combo b { color: var(--jade); }
+.stat.pop b { color: #f0d48a; }
+.gear-shop { display: grid; gap: 6px; }
+.gear-shop button { text-align: left; padding: 7px 8px; }
+.gear-shop small { display: block; color: var(--muted); font-size: 11px; }
+.gear-shop .owned { border-color: var(--jade); }
 .controls { display: flex; gap: 8px; }
 
 #stage-wrap { position: relative; display: grid; grid-template-columns: 1fr 230px; gap: 10px; align-items: stretch; flex: 1; min-height: 420px; }

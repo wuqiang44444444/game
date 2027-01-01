@@ -28,7 +28,9 @@ let view = null;
     wave: document.getElementById("wave"),
     diffLabel: document.getElementById("diff-label"),
     combo: document.getElementById("combo"),
+    pop: document.getElementById("pop"),
     btnWave: document.getElementById("btn-wave"),
+    btnChallenge: document.getElementById("btn-challenge"),
     btnSpeed: document.getElementById("btn-speed"),
     btnPause: document.getElementById("btn-pause"),
     btnMute: document.getElementById("btn-mute"),
@@ -50,7 +52,9 @@ let view = null;
     inspectName: document.getElementById("inspect-name"),
     inspectDesc: document.getElementById("inspect-desc"),
     btnUpgrade: document.getElementById("btn-upgrade"),
+    btnHold: document.getElementById("btn-hold"),
     btnSell: document.getElementById("btn-sell"),
+    gearShop: document.getElementById("gear-shop"),
     overlayTitle: document.getElementById("overlay-title"),
     overlayDiff: document.getElementById("overlay-diff"),
     overlayHero: document.getElementById("overlay-hero"),
@@ -96,6 +100,9 @@ let view = null;
     bannerTimer: 0,
     toastTimer: 0,
     betweenTimer: 0,
+    popMax: 8,
+    challengeActive: false,
+    items: {},
   };
 
   function uid() { return nextId++; }
@@ -124,20 +131,36 @@ let view = null;
       slow: base.slow ? Math.min(0.62, base.slow + (lv - 1) * 0.08) : 0,
       buff: base.buff ? base.buff + (lv - 1) * 0.08 : 0,
       upgradeCost: Math.round(base.cost * (0.8 + lv * 0.55)),
-      sellValue: Math.round((tower.spent || base.cost) * 0.7),
+      sellValue: Math.round((tower.spent || base.cost) * 0.8),
     };
   }
 
   function heroStats(hero) {
     const base = C.HEROES[hero.id];
     const lv = hero.level;
+    const items = state.items || {};
     return {
-      maxHp: Math.round(base.hp * (1 + (lv - 1) * 0.12)),
-      damage: base.damage * (1 + (lv - 1) * 0.14),
+      maxHp: Math.round(base.hp * (1 + (lv - 1) * 0.12)) + (items.armor ? 80 : 0),
+      damage: base.damage * (1 + (lv - 1) * 0.14) * (items.blade ? 1.18 : 1),
       range: base.range + (lv - 1) * 3,
       speed: base.speed + (lv - 1) * 2,
       rate: Math.max(0.28, base.rate * (1 - (lv - 1) * 0.03)),
+      cdMul: items.seal ? 0.85 : 1,
     };
+  }
+
+  function setMultiplier() {
+    const owned = new Set(state.towers.map((t) => t.type));
+    let mul = 1;
+    (C.SETS || []).forEach((set) => {
+      if (set.need.every((id) => owned.has(id))) mul *= set.mul;
+    });
+    return mul;
+  }
+
+  function activeSets() {
+    const owned = new Set(state.towers.map((t) => t.type));
+    return (C.SETS || []).filter((set) => set.need.every((id) => owned.has(id)));
   }
 
   function xpNeed(level) { return 28 + level * 18; }
@@ -196,6 +219,9 @@ let view = null;
     state.kills = 0;
     state.leaked = 0;
     state.betweenTimer = 0;
+    state.popMax = 8;
+    state.challengeActive = false;
+    state.items = {};
     const base = C.HEROES[heroId];
     const start = tileCenter(18, 8);
     state.hero = {
@@ -222,9 +248,13 @@ let view = null;
   function placeTower(type, c, r) {
     const def = C.TOWERS[type];
     if (!def || !canPlace(c, r) || state.gold < def.cost) return false;
+    if (state.towers.length >= state.popMax) {
+      showToast("兵符不足，先击破首领或完成试炼");
+      return false;
+    }
     state.gold -= def.cost;
     state.towers.push({
-      id: uid(), type, c, r, level: 1, cd: 0, spent: def.cost, flash: 0,
+      id: uid(), type, c, r, level: 1, cd: 0, spent: def.cost, flash: 0, merit: 0, hold: false,
     });
     SFX.place();
     burst(c * C.TILE + 24, r * C.TILE + 24, def.color, 10, 70);
@@ -233,7 +263,14 @@ let view = null;
   }
 
   function startWave() {
-    if (state.mode !== "play" || state.waveActive || state.wave >= C.WAVES.length) return false;
+    if (state.mode !== "play" || state.waveActive || state.challengeActive || state.wave >= C.WAVES.length) return false;
+    if (state.betweenTimer > 0) {
+      const early = Math.round(state.betweenTimer * 3 * diff().goldMul);
+      if (early > 0) {
+        addGold(early);
+        showToast("提前迎敌 +" + early + " 金");
+      }
+    }
     state.wave += 1;
     state.waveActive = true;
     state.betweenTimer = 0;
@@ -245,25 +282,47 @@ let view = null;
       const count = boss ? group.count : Math.max(1, Math.round(group.count * d.count));
       for (let i = 0; i < count; i++) queue.push({ type: group.type, gap: group.gap });
     });
+    if (state.wave >= C.WAVES.length) {
+      queue.push({ type: "beast", gap: 1.1 });
+      queue.push({ type: "dong", gap: 1.2 });
+    }
     state.spawnQueue = queue;
     state.spawnTimer = 0.2;
     const boss = queue.some((q) => C.ENEMIES[q.type].boss);
-    showBanner(boss ? "第 " + state.wave + " 波 · 首领来袭" : "第 " + state.wave + " 波");
+    showBanner(state.wave >= C.WAVES.length ? "第 100 波 · 终焉来袭" : boss ? "第 " + state.wave + " 波 · 首领来袭" : "第 " + state.wave + " 波");
     SFX.wave();
     syncHud();
     return true;
   }
 
-  function spawnEnemy(type) {
+  function spawnEnemy(type, extra) {
     const def = C.ENEMIES[type];
     const d = diff();
-    const scale = (1 + (state.wave - 1) * d.hpScale) * d.hp;
+    const scale = (1 + (Math.max(1, state.wave) - 1) * d.hpScale) * d.hp * (extra && extra.hpMul ? extra.hpMul : 1);
     const p = posOnPath(0);
     state.enemies.push({
       id: uid(), type, dist: 0, x: p.x, y: p.y,
       hp: Math.round(def.hp * scale), maxHp: Math.round(def.hp * scale),
       speed: def.speed * d.speed, slow: 0, slowTimer: 0, hitFlash: 0, dead: false,
+      challenge: !!(extra && extra.challenge),
     });
+  }
+
+  function startChallenge() {
+    if (state.mode !== "play" || state.waveActive || state.challengeActive || state.wave < 1 || state.wave >= C.WAVES.length) return false;
+    state.challengeActive = true;
+    state.betweenTimer = 0;
+    const d = diff();
+    const count = Math.max(4, Math.round((6 + Math.floor(state.wave / 8)) * d.count));
+    const queue = [];
+    for (let i = 0; i < count; i++) queue.push({ type: i % 3 === 0 ? "iron" : i % 2 === 0 ? "mage" : "orc", gap: 0.45, challenge: true });
+    if (state.wave >= 10) queue.push({ type: "beast", gap: 1, challenge: true });
+    state.spawnQueue = queue;
+    state.spawnTimer = 0.2;
+    showBanner("试炼开始 · 守住可获兵符");
+    SFX.wave();
+    syncHud();
+    return true;
   }
 
   function addGold(n, x, y) {
@@ -288,7 +347,19 @@ let view = null;
     }
   }
 
-  function killEnemy(e, source) {
+  function grantMerit(towerId, amount) {
+    const tower = state.towers.find((t) => t.id === towerId);
+    if (!tower) return;
+    tower.merit = (tower.merit || 0) + amount;
+    const stars = C.MERIT_STARS || [10, 24, 44, 70];
+    while (tower.level < TOWER_MAX && tower.merit >= stars[tower.level - 1]) {
+      tower.level += 1;
+      showToast(C.TOWERS[tower.type].name + " 战功升至 " + tower.level + " 级");
+      burst(tower.c * C.TILE + 24, tower.r * C.TILE + 24, "#e8c36a", 12, 80);
+    }
+  }
+
+  function killEnemy(e, source, towerId) {
     if (e.dead) return;
     e.dead = true;
     const def = C.ENEMIES[e.type];
@@ -298,10 +369,12 @@ let view = null;
     const bonus = state.combo >= 8 ? 3 : state.combo >= 4 ? 1 : 0;
     addGold(Math.max(1, Math.round((def.gold + bonus) * diff().goldMul)), e.x, e.y);
     grantXp(def.xp);
+    if (towerId) grantMerit(towerId, def.boss ? 8 : 2);
     burst(e.x, e.y, def.color, def.boss ? 28 : 12, def.boss ? 160 : 90);
     if (def.boss) {
       state.shake = 10;
-      showBanner(def.name + " 倒下！");
+      state.popMax += 2;
+      showBanner(def.name + " 倒下！兵符 +2");
     }
     SFX.kill();
     if (source === "hero") floater(e.x, e.y - 22, "斩", "#3dcc8a");
@@ -321,7 +394,7 @@ let view = null;
       e.slow = Math.max(e.slow, opts.slow * (1 - resist));
       e.slowTimer = Math.max(e.slowTimer, opts.slowTime || 1.2);
     }
-    if (e.hp <= 0) killEnemy(e, opts && opts.hero ? "hero" : "tower");
+    if (e.hp <= 0) killEnemy(e, opts && opts.hero ? "hero" : "tower", opts && opts.towerId);
   }
 
   function enemiesInRange(x, y, range) {
@@ -365,17 +438,18 @@ let view = null;
     const def = C.TOWERS[tower.type];
     const st = towerStats(tower);
     const origin = tileCenter(tower.c, tower.r);
+    const dmg = st.damage * setMultiplier();
     tower.flash = 0.12;
     if (def.projectile === "beam") {
       SFX.magic();
       state.shots.push({ kind: "beam", x: origin.x, y: origin.y, tx: target.x, ty: target.y, life: 0.12, color: def.color });
-      damageEnemy(target, st.damage, { magic: true });
+      damageEnemy(target, dmg, { magic: true, towerId: tower.id });
       return;
     }
     if (def.projectile === "frost") {
       SFX.magic();
       for (const e of enemiesInRange(origin.x, origin.y, st.range)) {
-        damageEnemy(e, st.damage, { magic: true, slow: st.slow, slowTime: 1.1 });
+        damageEnemy(e, dmg, { magic: true, slow: st.slow, slowTime: 1.1, towerId: tower.id });
       }
       state.fields.push({ x: origin.x, y: origin.y, r: st.range, life: 0.25, color: "rgba(122,215,255,0.25)" });
       return;
@@ -384,9 +458,34 @@ let view = null;
     state.shots.push({
       kind: def.projectile, x: origin.x, y: origin.y, tx: target.id,
       speed: def.projectile === "arrow" ? 420 : 280,
-      damage: st.damage, splash: st.splash, color: def.color, magic: def.projectile !== "arrow",
-      life: 1,
+      damage: dmg, splash: st.splash, color: def.color, magic: def.projectile !== "arrow",
+      life: 1, towerId: tower.id,
     });
+  }
+
+  function toggleHold(tower) {
+    if (!tower) return false;
+    tower.hold = !tower.hold;
+    showToast(C.TOWERS[tower.type].name + (tower.hold ? " 停手，战功留给旁塔" : " 恢复开火"));
+    syncHud();
+    return true;
+  }
+
+  function buyItem(id) {
+    const item = C.ITEMS[id];
+    if (!item || state.mode !== "play" || state.items[id]) return false;
+    if (state.gold < item.cost) return false;
+    state.gold -= item.cost;
+    state.items[id] = true;
+    if (state.hero) {
+      const st = heroStats(state.hero);
+      state.hero.maxHp = st.maxHp;
+      if (id === "armor") state.hero.hp = Math.min(st.maxHp, state.hero.hp + 80);
+    }
+    showToast("购得 " + item.name);
+    SFX.upgrade();
+    syncHud();
+    return true;
   }
 
   function castAbility(slot) {
@@ -398,12 +497,12 @@ let view = null;
     SFX.ability();
     state.shake = 6;
     if (hero.id === "guanyu" && slot === "q") {
-      hero.q = def.q.cd;
+      hero.q = def.q.cd * heroStats(hero).cdMul;
       state.fields.push({ x: hero.x, y: hero.y, r: 78, life: 0.28, color: "rgba(61,204,138,0.35)" });
       for (const e of enemiesInRange(hero.x, hero.y, 78)) damageEnemy(e, 46 + hero.level * 8, { hero: true });
       burst(hero.x, hero.y, def.color, 20, 140);
     } else if (hero.id === "guanyu" && slot === "w") {
-      hero.w = def.w.cd;
+      hero.w = def.w.cd * heroStats(hero).cdMul;
       const t = pickTarget(hero.x, hero.y, 220) || densestPoint(260);
       if (t) {
         hero.x = t.x; hero.y = t.y; hero.tx = t.x; hero.ty = t.y;
@@ -411,21 +510,21 @@ let view = null;
         burst(hero.x, hero.y, "#e8c36a", 16, 150);
       }
     } else if (hero.id === "jaina" && slot === "q") {
-      hero.q = def.q.cd;
+      hero.q = def.q.cd * heroStats(hero).cdMul;
       state.fields.push({ x: hero.x, y: hero.y, r: 120, life: 0.35, color: "rgba(122,215,255,0.3)" });
       for (const e of enemiesInRange(hero.x, hero.y, 120)) damageEnemy(e, 28 + hero.level * 5, { hero: true, magic: true, slow: 0.55, slowTime: 2.2 });
     } else if (hero.id === "jaina" && slot === "w") {
-      hero.w = def.w.cd;
+      hero.w = def.w.cd * heroStats(hero).cdMul;
       const t = densestPoint(280) || pickTarget(hero.x, hero.y, 280);
       if (t) {
         state.fields.push({ x: t.x, y: t.y, r: 90, life: 1.4, color: "rgba(122,215,255,0.22)", dps: 22 + hero.level * 4, slow: 0.4, tick: 0 });
       }
     } else if (hero.id === "zhuge" && slot === "q") {
-      hero.q = def.q.cd;
+      hero.q = def.q.cd * heroStats(hero).cdMul;
       const t = densestPoint(300) || pickTarget(hero.x, hero.y, 300);
       if (t) state.fields.push({ x: t.x, y: t.y, r: 86, life: 3.2, color: "rgba(232,195,106,0.22)", slow: 0.6, tick: 0 });
     } else if (hero.id === "zhuge" && slot === "w") {
-      hero.w = def.w.cd;
+      hero.w = def.w.cd * heroStats(hero).cdMul;
       const t = pickTarget(hero.x, hero.y, 320);
       const ang = t ? Math.atan2(t.y - hero.y, t.x - hero.x) : 0;
       state.shots.push({ kind: "rocket", x: hero.x, y: hero.y, ang, life: 0.45, damage: 54 + hero.level * 8 });
@@ -458,11 +557,11 @@ let view = null;
     }
     state.shake = Math.max(0, state.shake - dt * 18);
 
-    if (state.waveActive) {
+    if (state.waveActive || state.challengeActive) {
       state.spawnTimer -= dt;
       while (state.spawnQueue.length && state.spawnTimer <= 0) {
         const next = state.spawnQueue.shift();
-        spawnEnemy(next.type);
+        spawnEnemy(next.type, next);
         state.spawnTimer += next.gap;
       }
     }
@@ -493,7 +592,7 @@ let view = null;
     for (const tower of state.towers) {
       tower.flash = Math.max(0, tower.flash - dt);
       const def = C.TOWERS[tower.type];
-      if (def.projectile === "none") continue;
+      if (def.projectile === "none" || tower.hold) continue;
       const st = towerStats(tower);
       const haste = 1 + buffAt(tower.c, tower.r);
       tower.cd -= dt * haste;
@@ -525,11 +624,11 @@ let view = null;
       if (d <= step + 8) {
         if (shot.splash) {
           for (const e of enemiesInRange(target.x, target.y, shot.splash)) {
-            damageEnemy(e, shot.damage, { magic: shot.magic });
+            damageEnemy(e, shot.damage, { magic: shot.magic, towerId: shot.towerId });
           }
           burst(target.x, target.y, shot.color, 8, 70);
         } else {
-          damageEnemy(target, shot.damage, { magic: shot.magic, hero: shot.hero });
+          damageEnemy(target, shot.damage, { magic: shot.magic, hero: shot.hero, towerId: shot.towerId });
         }
         shot.life = 0;
       } else {
@@ -575,7 +674,16 @@ let view = null;
     state.floats = state.floats.filter((f) => f.life > 0);
     state.enemies = state.enemies.filter((e) => !e.dead);
 
-    if (state.waveActive && !state.spawnQueue.length && !state.enemies.length) {
+    if (state.challengeActive && !state.spawnQueue.length && !state.enemies.length) {
+      state.challengeActive = false;
+      const bonus = Math.round((36 + state.wave * 6) * diff().goldMul);
+      addGold(bonus);
+      state.popMax += 1;
+      state.towers.forEach((t) => grantMerit(t.id, 4));
+      showBanner("试炼完成  +" + bonus + " 金 · 兵符 +1");
+      state.betweenTimer = 8;
+    }
+    if (state.waveActive && !state.challengeActive && !state.spawnQueue.length && !state.enemies.length) {
       state.waveActive = false;
       const bonus = Math.round((24 + state.wave * 5) * diff().goldMul);
       addGold(bonus);
@@ -976,8 +1084,10 @@ let view = null;
     ui.wave.textContent = state.wave + " / " + C.WAVES.length;
     ui.diffLabel.textContent = diff().name;
     ui.combo.textContent = String(state.combo);
-    ui.btnWave.disabled = state.mode !== "play" || state.waveActive || state.wave >= C.WAVES.length;
-    ui.btnWave.textContent = state.waveActive ? "敌军来袭" : state.wave === 0 ? "开始波次" : "下一波";
+    ui.pop.textContent = state.towers.length + " / " + state.popMax;
+    ui.btnWave.disabled = state.mode !== "play" || state.waveActive || state.challengeActive || state.wave >= C.WAVES.length;
+    ui.btnWave.textContent = state.waveActive || state.challengeActive ? "敌军来袭" : state.wave === 0 ? "开始波次" : "下一波";
+    ui.btnChallenge.disabled = state.mode !== "play" || state.waveActive || state.challengeActive || state.wave < 1 || state.wave >= C.WAVES.length;
     ui.btnSpeed.textContent = state.speed + "×";
     ui.btnPause.textContent = state.paused ? "继续" : "暂停";
     const hero = state.hero;
@@ -998,16 +1108,24 @@ let view = null;
     [...ui.towerCards.children].forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.type === state.selectedTowerType);
       const def = C.TOWERS[btn.dataset.type];
-      btn.disabled = state.gold < def.cost;
+      btn.disabled = state.gold < def.cost || state.towers.length >= state.popMax;
+    });
+    [...ui.gearShop.children].forEach((btn) => {
+      const item = C.ITEMS[btn.dataset.item];
+      const owned = !!state.items[btn.dataset.item];
+      btn.classList.toggle("owned", owned);
+      btn.disabled = state.mode !== "play" || owned || state.gold < item.cost;
     });
     const selected = state.towers.find((t) => t.id === state.selectedTowerId);
     if (selected) {
       const def = C.TOWERS[selected.type];
       const st = towerStats(selected);
       ui.inspect.classList.remove("hidden");
-      ui.inspectName.textContent = def.name + "  Lv." + selected.level;
-      ui.inspectDesc.textContent = selected.level >= TOWER_MAX ? "已满级 · 出售 +" + st.sellValue : "升级 " + st.upgradeCost + " 金 · 出售 +" + st.sellValue;
+      ui.inspectName.textContent = def.name + "  Lv." + selected.level + (selected.hold ? " · 停手" : "");
+      ui.inspectDesc.textContent = "战功 " + (selected.merit || 0) + " · " + (selected.level >= TOWER_MAX ? "已满级 · 出售 +" + st.sellValue : "升级 " + st.upgradeCost + " 金 · 出售 +" + st.sellValue);
       ui.btnUpgrade.disabled = selected.level >= TOWER_MAX || state.gold < st.upgradeCost;
+      ui.btnHold.textContent = selected.hold ? "开火" : "停手";
+      ui.btnHold.disabled = false;
       ui.btnSell.disabled = false;
     } else {
       ui.inspect.classList.add("hidden");
@@ -1045,6 +1163,15 @@ let view = null;
       });
       ui.diffCards.appendChild(btn);
     });
+    ui.gearShop.innerHTML = "";
+    Object.values(C.ITEMS).forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.item = item.id;
+      btn.innerHTML = "<strong>" + item.name + "</strong><small>" + item.desc + " · " + item.cost + " 金</small>";
+      btn.addEventListener("click", () => buyItem(item.id));
+      ui.gearShop.appendChild(btn);
+    });
     ui.heroCards.innerHTML = "";
     Object.values(C.HEROES).forEach((h) => {
       const btn = document.createElement("button");
@@ -1071,6 +1198,7 @@ let view = null;
     state.mode = "diff";
   });
   ui.btnWave.addEventListener("click", startWave);
+  ui.btnChallenge.addEventListener("click", startChallenge);
   const SPEEDS = [1, 2, 3, 5, 10, 20, 50, 100];
   ui.btnSpeed.addEventListener("click", () => {
     const i = SPEEDS.indexOf(state.speed);
@@ -1103,6 +1231,10 @@ let view = null;
     showToast(C.TOWERS[t.type].name + " 升至 " + t.level + " 级");
     syncHud();
   });
+  ui.btnHold.addEventListener("click", () => {
+    const t = state.towers.find((x) => x.id === state.selectedTowerId);
+    toggleHold(t);
+  });
   ui.btnSell.addEventListener("click", () => {
     const idx = state.towers.findIndex((x) => x.id === state.selectedTowerId);
     if (idx < 0) return;
@@ -1132,6 +1264,15 @@ let view = null;
     if (ev.key === "p" || ev.key === "P" || ev.key === "Escape") togglePause();
     if (ev.key === "q" || ev.key === "Q") castAbility("q");
     if (ev.key === "w" || ev.key === "W") castAbility("w");
+    if (ev.key === "s" || ev.key === "S") {
+      const t = state.towers.find((x) => x.id === state.selectedTowerId);
+      toggleHold(t);
+    }
+    if (ev.key === "l" || ev.key === "L") {
+      const t = state.towers.find((x) => x.id === state.selectedTowerId);
+      if (t) showToast(C.TOWERS[t.type].name + " 战功 " + (t.merit || 0) + " · " + t.level + " 级");
+      else showToast(activeSets().map((s) => s.name).join(" · ") || "尚未组成阵法");
+    }
     if (ev.key >= "1" && ev.key <= "5") {
       const ids = Object.keys(C.TOWERS);
       state.selectedTowerType = ids[Number(ev.key) - 1];
@@ -1182,6 +1323,11 @@ let view = null;
         enemies: state.enemies.length,
         queued: state.spawnQueue.length,
         kills: state.kills,
+        pop: state.towers.length,
+        popMax: state.popMax,
+        challengeActive: state.challengeActive,
+        items: { ...state.items },
+        sets: activeSets().map((s) => s.id),
         speed: state.speed,
         time: state.time,
         hero: state.hero && { id: state.hero.id, hp: state.hero.hp, level: state.hero.level, x: state.hero.x, y: state.hero.y, q: state.hero.q, w: state.hero.w },
@@ -1205,6 +1351,13 @@ let view = null;
     pickHero(id) { resetGame(id); },
     placeTower,
     startWave,
+    startChallenge,
+    buyItem,
+    toggleHoldSelected() {
+      const t = state.towers.find((x) => x.id === state.selectedTowerId);
+      return toggleHold(t);
+    },
+    sellSelected() { ui.btnSell.click(); },
     castAbility,
     moveHero(x, y) { if (state.hero) { state.hero.tx = x; state.hero.ty = y; } },
     setSpeed(n) { state.speed = n; syncHud(); },

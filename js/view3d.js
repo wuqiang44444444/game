@@ -61,15 +61,15 @@ function canvasTexture(draw, size, repeatX, repeatY) {
 
 function makeGrassTexture() {
   return canvasTexture((ctx, size) => {
-    ctx.fillStyle = "#2f5a28";
+    ctx.fillStyle = "#2a5424";
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 110; i++) {
       const x = hash(i * 8.4) * size;
       const y = hash(i * 9.1 + 3) * size;
-      const tone = i % 3;
-      ctx.fillStyle = tone === 0 ? "rgba(36, 70, 28, 0.42)" : tone === 1 ? "rgba(92, 118, 46, 0.34)" : "rgba(58, 86, 34, 0.3)";
+      const tone = i % 4;
+      ctx.fillStyle = tone === 0 ? "rgba(28, 62, 22, 0.62)" : tone === 1 ? "rgba(118, 142, 52, 0.5)" : tone === 2 ? "rgba(70, 96, 32, 0.46)" : "rgba(46, 78, 28, 0.5)";
       ctx.beginPath();
-      ctx.ellipse(x, y, 36 + hash(i) * 90, 20 + hash(i * 2) * 52, hash(i * 3) * 3, 0, Math.PI * 2);
+      ctx.ellipse(x, y, 48 + hash(i) * 120, 28 + hash(i * 2) * 70, hash(i * 3) * 3, 0, Math.PI * 2);
       ctx.fill();
     }
     for (let i = 0; i < 72000; i++) {
@@ -84,8 +84,8 @@ function makeGrassTexture() {
       const y = hash(i * 13.7 + 2) * size;
       const r = 14 + hash(i * 17.1) * 54;
       const grd = ctx.createRadialGradient(x, y, 2, x, y, r);
-      grd.addColorStop(0, "rgba(112, 82, 40, 0.5)");
-      grd.addColorStop(1, "rgba(112, 82, 40, 0)");
+      grd.addColorStop(0, "rgba(128, 90, 38, 0.72)");
+      grd.addColorStop(1, "rgba(128, 90, 38, 0)");
       ctx.fillStyle = grd;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -112,9 +112,9 @@ function makeGrassTexture() {
     for (let i = 0; i < 420; i++) {
       const x = hash(i * 41.2) * size;
       const y = hash(i * 43.8 + 2) * size;
-      ctx.fillStyle = hash(i) > 0.66 ? "rgba(214, 92, 110, 0.78)" : hash(i) > 0.33 ? "rgba(230, 196, 72, 0.78)" : "rgba(236, 236, 220, 0.7)";
+      ctx.fillStyle = hash(i) > 0.66 ? "rgba(230, 78, 104, 0.92)" : hash(i) > 0.33 ? "rgba(242, 206, 64, 0.92)" : "rgba(246, 246, 228, 0.88)";
       ctx.beginPath();
-      ctx.arc(x, y, 1.4 + hash(i * 2) * 1.2, 0, Math.PI * 2);
+      ctx.arc(x, y, 2.1 + hash(i * 2) * 1.8, 0, Math.PI * 2);
       ctx.fill();
     }
     for (let i = 0; i < 180; i++) {
@@ -207,6 +207,25 @@ function makeSky() {
   return sky;
 }
 
+function applyPaintContrast(material) {
+  if (!material || material.userData.contrasted) return material;
+  material.userData.contrasted = true;
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      `#include <map_fragment>
+      {
+        float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        diffuseColor.rgb = mix(vec3(luma), diffuseColor.rgb, 1.48);
+        diffuseColor.rgb = clamp((diffuseColor.rgb - 0.46) * 1.28 + 0.5, 0.0, 1.0);
+      }`
+    );
+  };
+  material.customProgramCacheKey = () => "paint-contrast-v2";
+  material.needsUpdate = true;
+  return material;
+}
+
 function prepare(root) {
   root.traverse((obj) => {
     if (!obj.isMesh) return;
@@ -217,7 +236,11 @@ function prepare(root) {
       if (c.emissive) {
         c.userData.baseEmissive = c.emissive.clone();
         c.userData.baseIntensity = c.emissiveIntensity || 0;
+        if (c.emissiveIntensity) c.emissiveIntensity = Math.min(3.6, c.emissiveIntensity * 1.28);
+        c.userData.baseIntensity = c.emissiveIntensity || 0;
       }
+      if (c.roughness != null) c.roughness = Math.max(0.2, c.roughness * 0.86);
+      applyPaintContrast(c);
       return c;
     };
     if (Array.isArray(obj.material)) obj.material = obj.material.map(cloneMat);
@@ -245,7 +268,7 @@ export async function createView(canvas, config, pathTiles) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.12;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xc9b48a);
@@ -258,8 +281,8 @@ export async function createView(canvas, config, pathTiles) {
   camera.position.copy(camHome);
   camera.lookAt(camTarget);
 
-  scene.add(new THREE.HemisphereLight(0xf2f6ff, 0x5a4630, 0.95));
-  const sun = new THREE.DirectionalLight(0xffe6bc, 1.85);
+  scene.add(new THREE.HemisphereLight(0xf2f6ff, 0x4a3824, 0.68));
+  const sun = new THREE.DirectionalLight(0xffe6bc, 2.25);
   sun.position.set(7, 18, 9);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -330,7 +353,7 @@ export async function createView(canvas, config, pathTiles) {
   pathTiles.forEach(([c, r]) => {
     const dirt = new THREE.Mesh(
       new THREE.PlaneGeometry(1.08, 1.08),
-      new THREE.MeshStandardMaterial({ map: dirtMap, roughness: 0.9, color: 0xc2a06a })
+      new THREE.MeshStandardMaterial({ map: dirtMap, roughness: 0.88, color: 0x8d6840 })
     );
     dirt.rotation.x = -Math.PI / 2;
     dirt.position.set(c + 0.5, 0.012, r + 0.5);
@@ -379,17 +402,17 @@ export async function createView(canvas, config, pathTiles) {
       } else if (h === 1 || h === 6 || h === 11 || h === 14) {
         const tuft = cloneModel(protos.grass, false);
         tuft.position.set(-0.1, 0, 0.08);
-        tuft.scale.setScalar(1.35);
+        tuft.scale.setScalar(1.72);
         group.add(tuft);
         const tuft2 = cloneModel(protos.grass, false);
         tuft2.position.set(0.16, 0, -0.12);
         tuft2.rotation.y = 1.2;
-        tuft2.scale.setScalar(0.9);
+        tuft2.scale.setScalar(1.18);
         group.add(tuft2);
         if (h === 6 || h === 14) {
           const flower = cloneModel(protos.flower, false);
           flower.position.set(0.02, 0, 0.04);
-          flower.scale.setScalar(1.15);
+          flower.scale.setScalar(1.42);
           group.add(flower);
         }
       } else if (h === 3 || h === 12 || h === 15) {
@@ -399,16 +422,16 @@ export async function createView(canvas, config, pathTiles) {
         group.add(pebble);
         const tuft = cloneModel(protos.grass, false);
         tuft.position.set(-0.14, 0, 0.1);
-        tuft.scale.setScalar(0.95);
+        tuft.scale.setScalar(1.22);
         group.add(tuft);
         const flower = cloneModel(protos.flower, false);
         flower.position.set(0.12, 0, -0.08);
-        flower.scale.setScalar(1.05);
+        flower.scale.setScalar(1.32);
         group.add(flower);
       } else {
         const tuft = cloneModel(protos.grass, false);
         tuft.position.set(((c % 3) - 1) * 0.12, 0, ((r % 3) - 1) * 0.1);
-        tuft.scale.setScalar(0.8 + (h % 3) * 0.12);
+        tuft.scale.setScalar(1.08 + (h % 3) * 0.14);
         tuft.rotation.y = c * 0.6;
         group.add(tuft);
         if (h % 2 === 0) {
@@ -419,30 +442,44 @@ export async function createView(canvas, config, pathTiles) {
         } else {
           const flower = cloneModel(protos.flower, false);
           flower.position.set(-0.08, 0, 0.12);
-          flower.scale.setScalar(0.95);
+          flower.scale.setScalar(1.22);
           group.add(flower);
         }
+      }
+      if ((c + r) % 3 === 0) {
+        const patch = new THREE.Mesh(
+          new THREE.CircleGeometry(0.22 + (h % 3) * 0.05, 10),
+          new THREE.MeshStandardMaterial({
+            color: h % 2 === 0 ? 0x6a4a28 : 0x3d5a28,
+            roughness: 0.95,
+            transparent: true,
+            opacity: 0.55,
+          })
+        );
+        patch.rotation.x = -Math.PI / 2;
+        patch.position.set(((c % 3) - 1) * 0.08, 0.018, ((r % 3) - 1) * 0.07);
+        group.add(patch);
       }
       if (!(edge && (h === 0 || h === 4 || h === 9))) {
         const extraTuft3 = cloneModel(protos.grass, false);
         extraTuft3.position.set(((c * 7 + r) % 5 - 2) * 0.07, 0, ((r * 3 + c) % 5 - 2) * 0.06);
         extraTuft3.rotation.y = c * 1.3 + r * 0.4;
-        extraTuft3.scale.setScalar(0.58 + (h % 3) * 0.06);
+        extraTuft3.scale.setScalar(0.82 + (h % 3) * 0.08);
         group.add(extraTuft3);
         const extraTuft = cloneModel(protos.grass, false);
         extraTuft.position.set(((c * 3 + r) % 5 - 2) * 0.08, 0, ((r * 5 + c) % 5 - 2) * 0.07);
         extraTuft.rotation.y = c * 0.9 + r;
-        extraTuft.scale.setScalar(0.72 + (h % 4) * 0.08);
+        extraTuft.scale.setScalar(0.98 + (h % 4) * 0.1);
         group.add(extraTuft);
         const extraTuft2 = cloneModel(protos.grass, false);
         extraTuft2.position.set(0.18 - (c % 3) * 0.08, 0, -0.16 + (r % 3) * 0.07);
         extraTuft2.rotation.y = r * 1.1;
-        extraTuft2.scale.setScalar(0.64);
+        extraTuft2.scale.setScalar(0.88);
         group.add(extraTuft2);
         if ((c + r) % 2 === 0) {
           const extraFlower = cloneModel(protos.flower, false);
           extraFlower.position.set(-0.16, 0, -0.1);
-          extraFlower.scale.setScalar(0.82);
+          extraFlower.scale.setScalar(1.12);
           group.add(extraFlower);
         } else {
           const extraPebble = cloneModel(protos.pebble, false);
