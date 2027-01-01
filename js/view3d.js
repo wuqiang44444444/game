@@ -2,6 +2,10 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const SIM = 48;
+const TOWER_SCALE = 0.5;
+const HERO_SCALE = 0.56;
+const ENEMY_SCALE = 0.48;
+const BOSS_SCALE = 0.62;
 
 const MODEL_FILES = {
   repeater: "tower_repeater",
@@ -57,16 +61,24 @@ function canvasTexture(draw, size, repeatX, repeatY) {
 
 function makeGrassTexture() {
   return canvasTexture((ctx, size) => {
-    ctx.fillStyle = "#3f6c34";
+    ctx.fillStyle = "#35642c";
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 42000; i++) {
+    for (let i = 0; i < 36; i++) {
+      const x = hash(i * 8.4) * size;
+      const y = hash(i * 9.1 + 3) * size;
+      ctx.fillStyle = i % 2 ? "rgba(42, 78, 32, 0.28)" : "rgba(78, 108, 42, 0.22)";
+      ctx.beginPath();
+      ctx.ellipse(x, y, 40 + hash(i) * 70, 24 + hash(i * 2) * 40, hash(i * 3) * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 56000; i++) {
       const x = hash(i * 1.7) * size;
       const y = hash(i * 2.9 + 4) * size;
       const g = 68 + hash(i * 3.3) * 78;
       ctx.fillStyle = `rgba(${28 + hash(i) * 24}, ${g}, ${24 + hash(i * 4.1) * 22}, 0.5)`;
       ctx.fillRect(x, y, 1.6, 2.4 + hash(i * 5.2) * 5);
     }
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < 48; i++) {
       const x = hash(i * 11.2) * size;
       const y = hash(i * 13.7 + 2) * size;
       const r = 16 + hash(i * 17.1) * 46;
@@ -78,7 +90,7 @@ function makeGrassTexture() {
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 90; i++) {
       const x = hash(i * 19.4) * size;
       const y = hash(i * 23.8 + 6) * size;
       ctx.fillStyle = `rgba(46, 78, 36, ${0.18 + hash(i) * 0.2})`;
@@ -86,7 +98,7 @@ function makeGrassTexture() {
       ctx.ellipse(x, y, 10 + hash(i * 3) * 18, 6 + hash(i * 5) * 10, hash(i) * 3, 0, Math.PI * 2);
       ctx.fill();
     }
-    for (let i = 0; i < 280; i++) {
+    for (let i = 0; i < 520; i++) {
       const x = hash(i * 29.1) * size;
       const y = hash(i * 31.7 + 4) * size;
       ctx.strokeStyle = `rgba(${70 + hash(i) * 40}, ${110 + hash(i * 2) * 50}, ${40 + hash(i * 3) * 20}, 0.55)`;
@@ -95,7 +107,7 @@ function makeGrassTexture() {
       ctx.lineTo(x + (hash(i * 4) - 0.5) * 6, y - 5 - hash(i * 5) * 6);
       ctx.stroke();
     }
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 220; i++) {
       const x = hash(i * 41.2) * size;
       const y = hash(i * 43.8 + 2) * size;
       ctx.fillStyle = hash(i) > 0.5 ? "rgba(214, 92, 110, 0.7)" : "rgba(230, 196, 72, 0.7)";
@@ -315,7 +327,7 @@ export async function createView(canvas, config, pathTiles) {
         const kind = h === 0 ? "tree" : h === 4 ? "treeOak" : "treeDead";
         const tree = cloneModel(protos[kind]);
         tree.position.set(0, 0, 0);
-        tree.scale.setScalar(1.45 + ((c + r) % 3) * 0.12);
+        tree.scale.setScalar(1.48 + ((c + r) % 3) * 0.1);
         tree.rotation.y = (c * 0.7 + r) % 6;
         group.add(tree);
       } else if (h === 2 || h === 8) {
@@ -331,7 +343,7 @@ export async function createView(canvas, config, pathTiles) {
       } else if (h === 1 || h === 6 || h === 11 || h === 14) {
         const tuft = cloneModel(protos.grass, false);
         tuft.position.set(-0.1, 0, 0.08);
-        tuft.scale.setScalar(1.15);
+        tuft.scale.setScalar(1.35);
         group.add(tuft);
         const tuft2 = cloneModel(protos.grass, false);
         tuft2.position.set(0.16, 0, -0.12);
@@ -507,7 +519,7 @@ export async function createView(canvas, config, pathTiles) {
     if (!mesh) {
       mesh = cloneModel(protos[tower.type]);
       mesh.userData.level = tower.level;
-      mesh.scale.setScalar(2.2);
+      mesh.scale.setScalar(TOWER_SCALE);
       unitLayer.add(mesh);
       towerMeshes.set(tower.id, mesh);
     }
@@ -519,7 +531,7 @@ export async function createView(canvas, config, pathTiles) {
     if (!mesh) {
       mesh = cloneModel(protos[enemy.type]);
       const boss = config.ENEMIES[enemy.type].boss;
-      mesh.scale.setScalar(boss ? 2.55 : 2.05);
+      mesh.scale.setScalar(boss ? BOSS_SCALE : ENEMY_SCALE);
       unitLayer.add(mesh);
       enemyMeshes.set(enemy.id, mesh);
     }
@@ -587,7 +599,7 @@ export async function createView(canvas, config, pathTiles) {
     state.enemies.forEach((e) => {
       if (e.dead) return;
       const w = simToWorld(e.x, e.y);
-      const p = project(w.x, w.z, config.ENEMIES[e.type].boss ? 2.9 : 2.25);
+      const p = project(w.x, w.z, config.ENEMIES[e.type].boss ? 1.55 : 1.15);
       if (!p.visible) return;
       const pct = Math.max(0, e.hp / e.maxHp);
       bits.push(`<div class="hp3d" style="left:${p.x}px;top:${p.y}px"><i style="width:${pct * 100}%"></i></div>`);
@@ -597,7 +609,7 @@ export async function createView(canvas, config, pathTiles) {
     });
     if (state.hero && !state.hero.dead) {
       const w = simToWorld(state.hero.x, state.hero.y);
-      const p = project(w.x, w.z, 3.7);
+      const p = project(w.x, w.z, 1.4);
       if (p.visible) bits.push(`<div class="tag3d hero" style="left:${p.x}px;top:${p.y}px">${config.HEROES[state.hero.id].name}</div>`);
     }
     state.floats.forEach((f) => {
@@ -625,7 +637,7 @@ export async function createView(canvas, config, pathTiles) {
     state.towers.forEach((tower) => {
       const mesh = ensureTower(tower);
       mesh.position.set(tower.c + 0.5, 0, tower.r + 0.5);
-      const s = 2.2 + (tower.level - 1) * 0.12;
+      const s = TOWER_SCALE + (tower.level - 1) * 0.03;
       mesh.scale.setScalar(s);
       if (tower.type === "beacon") mesh.rotation.y = state.time * 0.4;
       setFlash(mesh, tower.flash > 0);
@@ -654,7 +666,7 @@ export async function createView(canvas, config, pathTiles) {
       if (heroId !== state.hero.id) {
         if (heroMesh) unitLayer.remove(heroMesh);
         heroMesh = cloneModel(protos[state.hero.id]);
-        heroMesh.scale.setScalar(3.2);
+        heroMesh.scale.setScalar(HERO_SCALE);
         unitLayer.add(heroMesh);
         heroId = state.hero.id;
       }

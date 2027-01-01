@@ -57,35 +57,42 @@ def make_painted_image(name, color, kind, size=384):
             shade = 1.0
             tint = [0.0, 0.0, 0.0]
             if kind == "wood":
-                plank = y // 12
-                shade = 0.74 + 0.3 * math.sin(x * 0.42 + plank * 1.7 + n * 2.2) + (n2 - 0.5) * 0.18
-                shade += 0.08 * math.sin(x * 1.1 + y * 0.07)
-                if y % 12 < 2:
-                    shade *= 0.58
-                if n3 > 0.9:
-                    shade *= 0.68
+                plank = y // 9
+                shade = 0.68 + 0.36 * math.sin(x * 0.55 + plank * 1.9 + n * 2.4) + (n2 - 0.5) * 0.22
+                shade += 0.1 * math.sin(x * 1.4 + y * 0.09)
+                if y % 9 < 2:
+                    shade *= 0.5
+                if n3 > 0.86:
+                    shade *= 0.62
+                if x % 48 < 2:
+                    shade *= 0.7
             elif kind == "stone":
-                cell_x, cell_y = 14, 11
-                shade = 0.7 + n * 0.3 + ((x // cell_x) + (y // cell_y)) % 2 * 0.12
+                cell_x, cell_y = 12, 9
+                shade = 0.64 + n * 0.34 + ((x // cell_x) + (y // cell_y)) % 2 * 0.16
                 if x % cell_x < 2 or y % cell_y < 2:
-                    shade *= 0.48
-                if n3 > 0.84:
-                    shade *= 0.76
-                if (x + y * 2) % 9 < 1:
-                    shade *= 0.88
+                    shade *= 0.42
+                if n3 > 0.8:
+                    shade *= 0.72
+                if (x + y * 2) % 7 < 1:
+                    shade *= 0.84
+                if n2 > 0.88:
+                    tint = [0.04, 0.03, -0.02]
             elif kind == "leaf":
-                shade = 0.66 + n * 0.46
-                if n2 > 0.68:
-                    shade *= 0.64
-                if (x + y * 3) % 11 < 2:
-                    shade = min(1.28, shade + 0.2)
-                if n3 > 0.92:
-                    shade = min(1.3, shade + 0.12)
+                shade = 0.58 + n * 0.52
+                if n2 > 0.62:
+                    shade *= 0.58
+                if (x + y * 3) % 8 < 2:
+                    shade = min(1.34, shade + 0.24)
+                if n3 > 0.88:
+                    shade = min(1.36, shade + 0.16)
+                if (x * 2 + y) % 13 < 1:
+                    shade *= 0.72
             elif kind == "metal":
-                plate_x, plate_y = 24, 18
+                plate_x, plate_y = 18, 14
                 px, py = x % plate_x, y % plate_y
-                shade = 0.58 + n * 0.16 + ((x // plate_x) + (y // plate_y)) % 2 * 0.18
-                shade += 0.1 * math.sin(x * 0.22 + y * 0.08)
+                shade = 0.52 + n * 0.2 + ((x // plate_x) + (y // plate_y)) % 2 * 0.22
+                shade += 0.14 * math.sin(x * 0.34 + y * 0.11)
+                shade += 0.08 * math.sin(x * 0.9 + y * 0.4)
                 if py < 3 or px < 3:
                     shade *= 0.32
                 if 6 <= px <= 10 and 5 <= py <= 9:
@@ -97,14 +104,16 @@ def make_painted_image(name, color, kind, size=384):
                 if n3 > 0.9:
                     shade *= 0.78
             elif kind == "cloth":
-                shade = 0.62 + 0.34 * math.sin(x * 0.14) * math.sin(y * 0.12) + n * 0.16
-                shade += 0.08 * math.sin(x * 0.4 + y * 0.18)
-                if y % 14 < 2:
-                    shade *= 0.48
-                if x % 16 < 2:
-                    shade *= 0.62
-                if 5 <= (y % 28) <= 8:
-                    shade = min(1.32, shade + 0.22)
+                shade = 0.56 + 0.38 * math.sin(x * 0.16) * math.sin(y * 0.14) + n * 0.2
+                shade += 0.1 * math.sin(x * 0.48 + y * 0.22)
+                if y % 11 < 2:
+                    shade *= 0.42
+                if x % 13 < 2:
+                    shade *= 0.56
+                if 4 <= (y % 22) <= 7:
+                    shade = min(1.38, shade + 0.26)
+                if n3 > 0.9:
+                    shade *= 0.74
             elif kind == "skin":
                 shade = 0.84 + n * 0.18
                 tint = [0.08 * (n2 - 0.4), -0.04 * n, -0.05 * n2]
@@ -251,19 +260,33 @@ def crescent(name, loc, material, radius=0.38, thick=0.045, rot=(0, 0, 0)):
 
 
 def roof(name, loc, w, d, material, rise=0.28):
-    cube(name, loc, (w, d, 0.045), material, bev=0.008)
-    cube(name + "_mid", (loc[0], loc[1], loc[2] + rise * 0.45), (w * 0.72, d * 0.62, 0.04), material, bev=0.006)
-    cube(name + "_ridge", (loc[0], loc[1], loc[2] + rise), (w * 0.16, d * 0.78, 0.045), material, bev=0.006)
+    cube(name, loc, (w, d, 0.04), material, bev=0.006)
+    rows = 5
+    cols = max(6, int(w * 8))
+    for row in range(rows):
+        z = loc[2] + 0.03 + row * (rise / rows)
+        span = w * (1.0 - row * 0.12)
+        for col in range(cols):
+            x = loc[0] - span + (col + 0.5) * (span * 2 / cols)
+            cube(
+                name + "_tile",
+                (x, loc[1], z),
+                (span / cols * 0.92, d * 0.92, 0.018),
+                material,
+                rot=(0.08 if row % 2 == 0 else -0.04, 0, 0),
+                bev=0.003,
+            )
+    cube(name + "_ridge", (loc[0], loc[1], loc[2] + rise + 0.02), (w * 0.18, d * 0.86, 0.04), material, bev=0.005)
     for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
         cube(
             name + "_eave",
-            (loc[0] + sx * w * 0.96, loc[1] + sy * d * 0.96, loc[2] + rise * 0.42),
-            (0.07, 0.07, 0.035),
+            (loc[0] + sx * w * 0.98, loc[1] + sy * d * 0.98, loc[2] + rise * 0.35),
+            (0.08, 0.08, 0.04),
             material,
             rot=(sy * 0.55, -sx * 0.55, 0),
-            bev=0.006,
+            bev=0.005,
         )
-        cyl(name + "_tile", (loc[0] + sx * w * 0.42, loc[1], loc[2] + 0.03), 0.035, d * 1.7, material, rot=(math.radians(90), 0, 0), verts=8)
+        cone(name + "_horn", (loc[0] + sx * w * 1.02, loc[1] + sy * d * 1.02, loc[2] + rise * 0.55), 0.035, 0.16, material, rot=(sy * 0.8, -sx * 0.8, 0), verts=6)
 
 
 def join_all(name, smooth=True):
@@ -365,7 +388,11 @@ def person(cloth, accent, skin, metal, bulk=1.0, tall=1.0, face_z=1.22, brow=Non
     cube("plackart_trim", (0, 0.18, 0.9 * h), (0.26 * s, 0.022, 0.034), accent, bev=0.003)
     cube("lame_a", (0, 0.16, 0.98 * h), (0.22 * s, 0.04, 0.035), metal, bev=0.004)
     cube("lame_b", (0, 0.155, 0.84 * h), (0.23 * s, 0.04, 0.032), metal, bev=0.004)
+    cube("lame_c", (0, 0.15, 0.76 * h), (0.24 * s, 0.038, 0.028), metal, bev=0.003)
     cube("emblem", (0, 0.2, 0.92 * h), (0.07 * s, 0.02, 0.07), accent, bev=0.003)
+    cube("gorget", (0, 0.08, 1.04 * h), (0.16 * s, 0.12 * s, 0.04), metal, bev=0.004)
+    cube("fauld_l", (-0.14 * s, 0.1, 0.6 * h), (0.1 * s, 0.05, 0.08), metal, bev=0.004)
+    cube("fauld_r", (0.14 * s, 0.1, 0.6 * h), (0.1 * s, 0.05, 0.08), metal, bev=0.004)
     cube("tasset_l", (-0.16 * s, 0.09, 0.5 * h), (0.12 * s, 0.055, 0.14), metal, bev=0.006)
     cube("tasset_r", (0.16 * s, 0.09, 0.5 * h), (0.12 * s, 0.055, 0.14), metal, bev=0.006)
     cyl("neck", (0, 0, 1.08 * h), 0.065 * s, 0.08 * h, skin, verts=10)
@@ -387,6 +414,10 @@ def person(cloth, accent, skin, metal, bulk=1.0, tall=1.0, face_z=1.22, brow=Non
     cube("bracer_r", (0.48 * s, 0.02, 0.68 * h), (0.09 * s, 0.09 * s, 0.1), metal, bev=0.006)
     cube("knee_l", (-0.12 * s, 0.06, 0.34 * h), (0.08 * s, 0.07 * s, 0.06), metal, bev=0.005)
     cube("knee_r", (0.12 * s, 0.06, 0.34 * h), (0.08 * s, 0.07 * s, 0.06), metal, bev=0.005)
+    cube("greave_plate_l", (-0.12 * s, 0.06, 0.2 * h), (0.07 * s, 0.05, 0.1), metal, bev=0.004)
+    cube("greave_plate_r", (0.12 * s, 0.06, 0.2 * h), (0.07 * s, 0.05, 0.1), metal, bev=0.004)
+    cube("vambrace_l", (-0.46 * s, 0.04, 0.74 * h), (0.07 * s, 0.07 * s, 0.08), metal, bev=0.004)
+    cube("vambrace_r", (0.46 * s, 0.04, 0.74 * h), (0.07 * s, 0.07 * s, 0.08), metal, bev=0.004)
     cube("buckle", (0, 0.16, 0.64 * h), (0.06 * s, 0.03, 0.05), metal, bev=0.003)
     for i, x in enumerate((-0.12, -0.04, 0.04, 0.12)):
         sphere("rivet_c" + str(i), (x * s, 0.2, 0.96 * h), 0.016 * s, metal, seg=10)
@@ -452,25 +483,47 @@ def build_repeater():
 
 def build_arcane():
     reset()
-    stone = mat("stone", (0.3, 0.24, 0.4), roughness=0.68)
-    dark = mat("dark", (0.12, 0.09, 0.2), roughness=0.58)
-    crystal = mat("crystal", (0.48, 0.24, 0.92), metallic=0.1, roughness=0.16, emission=(0.4, 0.16, 0.95), emit=1.15)
-    glow = mat("glow", (0.78, 0.58, 1.0), emission=(0.62, 0.36, 1.0), emit=1.7, roughness=0.18)
+    stone = mat("stone", (0.34, 0.28, 0.42), roughness=0.68)
+    dark = mat("dark", (0.14, 0.1, 0.22), roughness=0.58)
+    crystal = mat("crystal", (0.46, 0.26, 0.78), metallic=0.08, roughness=0.22, emission=(0.28, 0.12, 0.7), emit=0.42)
+    glow = mat("glow", (0.58, 0.4, 0.88), emission=(0.36, 0.2, 0.78), emit=0.55, roughness=0.22)
     gold = mat("gold", (0.74, 0.56, 0.2), metallic=0.66, roughness=0.32)
-    cyl("plinth", (0, 0, 0.1), 0.84, 0.2, dark, verts=10)
-    cyl("step", (0, 0, 0.24), 0.66, 0.1, stone, verts=10)
-    cyl("shaft", (0, 0, 0.96), 0.36, 1.36, stone, verts=12)
+    wood = mat("wood", (0.28, 0.16, 0.1), roughness=0.58)
+    cyl("plinth", (0, 0, 0.1), 0.86, 0.2, dark, verts=12)
+    cyl("step", (0, 0, 0.24), 0.7, 0.1, stone, verts=12)
+    for i in range(10):
+        ang = i * math.tau / 10
+        cube("plinth_block", (math.cos(ang) * 0.78, math.sin(ang) * 0.78, 0.12), (0.16, 0.1, 0.1), stone, rot=(0, 0, ang), bev=0.006)
+    cyl("shaft", (0, 0, 0.98), 0.38, 1.4, stone, verts=12)
+    for row in range(5):
+        for col in range(8):
+            ang = col * math.tau / 8 + (row % 2) * 0.2
+            cube(
+                "course",
+                (math.cos(ang) * 0.39, math.sin(ang) * 0.39, 0.42 + row * 0.24),
+                (0.12, 0.05, 0.09),
+                dark if (row + col) % 2 == 0 else stone,
+                rot=(0, 0, ang),
+                bev=0.004,
+            )
     for z in (0.5, 0.92, 1.34):
-        torus("band", (0, 0, z), 0.38, 0.036, gold)
-        cube("rune", (0, 0.37, z), (0.1, 0.035, 0.12), glow, bev=0.004)
-    cube("window", (0, 0.36, 0.98), (0.14, 0.045, 0.22), glow, bev=0.005)
-    cone("spire", (0, 0, 2.04), 0.3, 0.82, crystal, verts=6)
-    ico("core", (0, 0, 1.66), 0.2, glow, sub=2)
-    for a in (0.0, 2.1, 4.2):
-        cone("shard", (math.cos(a) * 0.34, math.sin(a) * 0.34, 1.84), 0.09, 0.54, crystal, rot=(0.42, 0, a), verts=5)
-    torus("orbit", (0, 0, 1.56), 0.62, 0.026, gold, rot=(math.radians(68), 0.25, 0))
-    torus("orbit2", (0, 0, 1.72), 0.48, 0.018, crystal, rot=(math.radians(110), -0.2, 0.4))
-    join_all("arcane")
+        torus("band", (0, 0, z), 0.4, 0.03, gold)
+        cube("rune", (0, 0.4, z), (0.1, 0.03, 0.12), glow, bev=0.004)
+        cube("rune_b", (0.4, 0, z), (0.03, 0.1, 0.1), glow, bev=0.003)
+    cube("door", (0, 0.38, 0.52), (0.16, 0.04, 0.28), wood, bev=0.005)
+    cube("window", (0, 0.39, 1.08), (0.14, 0.04, 0.2), glow, bev=0.005)
+    cube("sill", (0, 0.4, 0.96), (0.18, 0.04, 0.03), gold, bev=0.003)
+    cyl("crown", (0, 0, 1.74), 0.46, 0.12, dark, verts=12)
+    for i in range(8):
+        ang = i * math.tau / 8
+        cube("merlon", (math.cos(ang) * 0.4, math.sin(ang) * 0.4, 1.88), (0.1, 0.08, 0.1), stone, rot=(0, 0, ang), bev=0.004)
+    ico("core", (0, 0, 2.08), 0.16, glow, sub=2)
+    cone("spire", (0, 0, 2.28), 0.12, 0.36, crystal, verts=6)
+    for a in (0.4, 2.5, 4.6):
+        cone("shard", (math.cos(a) * 0.22, math.sin(a) * 0.22, 2.12), 0.05, 0.28, crystal, rot=(0.35, 0, a), verts=5)
+    torus("orbit", (0, 0, 2.02), 0.42, 0.02, gold, rot=(math.radians(68), 0.25, 0))
+    torus("orbit2", (0, 0, 2.12), 0.32, 0.014, crystal, rot=(math.radians(110), -0.2, 0.4))
+    join_all("arcane", smooth=False)
     export("tower_arcane")
 
 
@@ -480,27 +533,40 @@ def build_plasma():
     dark = mat("dark", (0.16, 0.2, 0.24), metallic=0.22, roughness=0.38)
     cyan = mat("cyan", (0.15, 0.82, 0.96), metallic=0.12, roughness=0.22, emission=(0.18, 0.86, 1.0), emit=1.15)
     panel = mat("panel", (0.5, 0.58, 0.64), metallic=0.22, roughness=0.34)
-    cyl("foot", (0, 0, 0.07), 0.8, 0.14, dark, verts=12)
+    cyl("foot", (0, 0, 0.07), 0.82, 0.14, dark, verts=16)
     for a in (0.4, 2.5, 4.6):
-        cube("leg", (math.cos(a) * 0.48, math.sin(a) * 0.48, 0.22), (0.12, 0.12, 0.2), metal, bev=0.01)
-    cyl("base", (0, 0, 0.4), 0.46, 0.3, metal, verts=16)
-    cyl("housing", (0, 0, 0.74), 0.38, 0.4, panel, verts=16)
-    cyl("coil", (0, 0, 1.08), 0.23, 0.26, cyan, verts=16)
-    torus("ring_a", (0, 0, 1.0), 0.32, 0.032, cyan)
-    torus("ring_b", (0, 0, 1.16), 0.32, 0.032, cyan)
-    cyl("barrel", (0.7, 0, 0.78), 0.12, 1.05, metal, rot=(0, math.radians(90), 0), verts=14)
+        cube("leg", (math.cos(a) * 0.5, math.sin(a) * 0.5, 0.22), (0.14, 0.14, 0.22), metal, bev=0.01)
+        cube("footpad", (math.cos(a) * 0.58, math.sin(a) * 0.58, 0.06), (0.18, 0.16, 0.05), dark, bev=0.006)
+        sphere("leg_bolt", (math.cos(a) * 0.5, math.sin(a) * 0.5, 0.34), 0.03, cyan, seg=8)
+    cyl("base", (0, 0, 0.4), 0.48, 0.3, metal, verts=16)
+    for i in range(8):
+        ang = i * math.tau / 8
+        cube("panel", (math.cos(ang) * 0.46, math.sin(ang) * 0.46, 0.42), (0.12, 0.04, 0.16), panel, rot=(0, 0, ang), bev=0.004)
+        sphere("bolt", (math.cos(ang) * 0.5, math.sin(ang) * 0.5, 0.5), 0.018, dark, seg=8)
+    cyl("housing", (0, 0, 0.74), 0.4, 0.4, panel, verts=16)
+    for i in range(6):
+        cube("rib", (0, 0, 0.6 + i * 0.05), (0.42, 0.42, 0.012), dark, bev=0)
+    cyl("coil", (0, 0, 1.08), 0.22, 0.26, cyan, verts=16)
+    torus("ring_a", (0, 0, 1.0), 0.32, 0.028, cyan)
+    torus("ring_b", (0, 0, 1.16), 0.32, 0.028, cyan)
+    torus("ring_c", (0, 0, 1.08), 0.28, 0.016, metal)
+    cyl("barrel", (0.7, 0, 0.78), 0.12, 1.05, metal, rot=(0, math.radians(90), 0), verts=16)
+    for i in range(4):
+        torus("barrel_band", (0.42 + i * 0.2, 0, 0.78), 0.13, 0.016, dark, rot=(0, math.radians(90), 0))
     cyl("sleeve", (0.46, 0, 0.78), 0.16, 0.22, dark, rot=(0, math.radians(90), 0), verts=12)
     cyl("muzzle", (1.26, 0, 0.78), 0.16, 0.18, cyan, rot=(0, math.radians(90), 0), verts=14)
-    cube("fin_l", (0.22, 0.32, 0.82), (0.26, 0.045, 0.18), metal, bev=0.006)
-    cube("fin_r", (0.22, -0.32, 0.82), (0.26, 0.045, 0.18), metal, bev=0.006)
-    cube("sight", (0.08, 0, 1.08), (0.09, 0.09, 0.11), dark, bev=0.006)
-    for x in (-0.46, 0.46):
-        cube("vent", (x, 0, 0.6), (0.055, 0.3, 0.2), dark, bev=0.006)
-        for i in range(3):
-            cube("slat", (x, 0, 0.52 + i * 0.06), (0.065, 0.24, 0.016), metal, bev=0)
-    cyl("antenna", (-0.24, -0.2, 1.3), 0.02, 0.48, metal, verts=8)
-    sphere("tip", (-0.24, -0.2, 1.56), 0.048, cyan, seg=10)
-    join_all("plasma")
+    cube("fin_l", (0.22, 0.34, 0.82), (0.28, 0.04, 0.2), metal, bev=0.006)
+    cube("fin_r", (0.22, -0.34, 0.82), (0.28, 0.04, 0.2), metal, bev=0.006)
+    cube("sight", (0.08, 0, 1.1), (0.1, 0.08, 0.12), dark, bev=0.006)
+    cube("scope", (0.18, 0, 1.16), (0.16, 0.05, 0.05), metal, bev=0.004)
+    for x in (-0.48, 0.48):
+        cube("vent", (x, 0, 0.62), (0.06, 0.32, 0.22), dark, bev=0.006)
+        for i in range(4):
+            cube("slat", (x, 0, 0.52 + i * 0.055), (0.07, 0.26, 0.014), metal, bev=0)
+    cyl("antenna", (-0.24, -0.2, 1.32), 0.018, 0.5, metal, verts=8)
+    sphere("tip", (-0.24, -0.2, 1.6), 0.045, cyan, seg=10)
+    cube("cable", (-0.1, -0.28, 0.7), (0.04, 0.22, 0.04), dark, bev=0.003)
+    join_all("plasma", smooth=False)
     export("tower_plasma")
 
 
@@ -508,24 +574,30 @@ def build_frost():
     reset()
     stone = mat("stone", (0.3, 0.38, 0.44), roughness=0.68)
     wood = mat("wood", (0.3, 0.2, 0.12), roughness=0.68)
-    ice = mat("ice", (0.72, 0.94, 1.0), metallic=0.04, roughness=0.16, emission=(0.42, 0.82, 1.0), emit=0.95)
-    deep = mat("deep", (0.28, 0.62, 0.92), roughness=0.2, emission=(0.18, 0.5, 0.95), emit=0.7)
+    ice = mat("ice", (0.62, 0.86, 0.96), metallic=0.04, roughness=0.2, emission=(0.28, 0.62, 0.9), emit=0.45)
+    deep = mat("deep", (0.22, 0.52, 0.82), roughness=0.24, emission=(0.12, 0.38, 0.8), emit=0.35)
     bone = mat("bone", (0.84, 0.8, 0.68), roughness=0.48)
-    cyl("plinth", (0, 0, 0.1), 0.72, 0.2, stone, verts=12)
-    for a in range(6):
-        ang = a * math.pi / 3
-        ico("pebble", (math.cos(ang) * 0.48, math.sin(ang) * 0.48, 0.16), 0.09, stone, sub=1)
-    cyl("totem", (0, 0, 0.76), 0.17, 1.12, wood, verts=12)
-    torus("wrap", (0, 0, 0.74), 0.19, 0.028, ice)
-    cube("mask", (0, 0.18, 1.04), (0.22, 0.07, 0.24), bone, bev=0.008)
-    sphere("eye_l", (-0.06, 0.25, 1.08), 0.042, ice, seg=8)
-    sphere("eye_r", (0.06, 0.25, 1.08), 0.042, ice, seg=8)
-    cone("main", (0, 0, 2.0), 0.4, 1.42, ice, verts=6)
-    cone("shard_a", (0.44, 0.12, 1.36), 0.18, 0.92, deep, rot=(0.35, 0.2, 0.4), verts=5)
-    cone("shard_b", (-0.42, -0.16, 1.26), 0.17, 0.84, ice, rot=(-0.3, 0.15, -0.5), verts=5)
-    cone("shard_c", (0.06, -0.44, 1.46), 0.15, 0.7, deep, rot=(-0.45, 0, 0), verts=5)
-    cone("shard_d", (-0.12, 0.42, 1.52), 0.14, 0.64, ice, rot=(0.5, 0.1, 0.2), verts=5)
-    torus("frost", (0, 0, 0.44), 0.48, 0.032, ice)
+    cyl("plinth", (0, 0, 0.1), 0.74, 0.2, stone, verts=12)
+    for a in range(8):
+        ang = a * math.pi / 4
+        ico("pebble", (math.cos(ang) * 0.5, math.sin(ang) * 0.5, 0.16), 0.1, stone, sub=1)
+        cube("cairn", (math.cos(ang) * 0.28, math.sin(ang) * 0.28, 0.28), (0.16, 0.12, 0.1), stone, rot=(0, 0, ang), bev=0.006)
+    cyl("totem", (0, 0, 0.86), 0.16, 1.28, wood, verts=12)
+    for i in range(5):
+        torus("bark", (0, 0, 0.42 + i * 0.2), 0.165, 0.014, wood)
+    torus("wrap", (0, 0, 0.78), 0.19, 0.024, ice)
+    torus("wrap2", (0, 0, 1.12), 0.18, 0.02, ice)
+    cube("mask", (0, 0.18, 1.12), (0.22, 0.07, 0.24), bone, bev=0.008)
+    cube("mask_brow", (0, 0.22, 1.22), (0.2, 0.03, 0.04), bone, bev=0.003)
+    sphere("eye_l", (-0.06, 0.25, 1.16), 0.038, ice, seg=8)
+    sphere("eye_r", (0.06, 0.25, 1.16), 0.038, ice, seg=8)
+    cone("main", (0, 0, 1.92), 0.22, 0.78, ice, verts=6)
+    cone("shard_a", (0.34, 0.1, 1.42), 0.1, 0.52, deep, rot=(0.35, 0.2, 0.4), verts=5)
+    cone("shard_b", (-0.32, -0.12, 1.36), 0.09, 0.48, ice, rot=(-0.3, 0.15, -0.5), verts=5)
+    cone("shard_c", (0.04, -0.34, 1.5), 0.08, 0.4, deep, rot=(-0.45, 0, 0), verts=5)
+    cone("shard_d", (-0.08, 0.32, 1.54), 0.08, 0.38, ice, rot=(0.5, 0.1, 0.2), verts=5)
+    ico("rime", (0.12, 0.08, 1.7), 0.08, ice, sub=1)
+    torus("frost", (0, 0, 0.44), 0.5, 0.028, ice)
     join_all("frost")
     export("tower_frost")
 
@@ -538,19 +610,37 @@ def build_beacon():
     gold = mat("gold", (0.8, 0.56, 0.16), metallic=0.55, roughness=0.32)
     fire = mat("fire", (1.0, 0.42, 0.08), emission=(1.0, 0.38, 0.05), emit=3.4, roughness=0.38)
     ember = mat("ember", (1.0, 0.72, 0.22), emission=(1.0, 0.55, 0.1), emit=2.1)
-    cube("plinth", (0, 0, 0.08), (0.88, 0.88, 0.08), stone, bev=0.016)
+    cube("plinth", (0, 0, 0.08), (0.9, 0.9, 0.08), stone, bev=0.016)
+    cube("step", (0, 0.5, 0.08), (0.28, 0.16, 0.06), stone, bev=0.006)
     cyl("shaft", (0, 0, 0.82), 0.36, 1.36, stone, verts=12)
-    cube("door", (0, 0.34, 0.44), (0.16, 0.045, 0.26), wood, bev=0.005)
+    for row in range(5):
+        for col in range(8):
+            ang = col * math.tau / 8 + (row % 2) * 0.18
+            cube(
+                "course",
+                (math.cos(ang) * 0.37, math.sin(ang) * 0.37, 0.32 + row * 0.22),
+                (0.12, 0.045, 0.08),
+                stone,
+                rot=(0, 0, ang),
+                bev=0.004,
+            )
+    cube("door", (0, 0.36, 0.44), (0.16, 0.045, 0.26), wood, bev=0.005)
+    cube("lintel", (0, 0.37, 0.6), (0.2, 0.04, 0.04), gold, bev=0.003)
+    cube("window", (0, 0.36, 1.12), (0.12, 0.04, 0.16), wood, bev=0.004)
     for z in (0.52, 1.1):
-        torus("band", (0, 0, z), 0.37, 0.034, red)
-    cube("platform", (0, 0, 1.58), (0.76, 0.76, 0.06), wood, bev=0.008)
+        torus("band", (0, 0, z), 0.38, 0.03, red)
+    cube("platform", (0, 0, 1.58), (0.78, 0.78, 0.06), wood, bev=0.008)
+    cube("rail_f", (0, 0.38, 1.7), (0.7, 0.03, 0.08), red, bev=0.004)
+    cube("rail_b", (0, -0.38, 1.7), (0.7, 0.03, 0.08), red, bev=0.004)
     for x, y in ((-0.34, -0.34), (0.34, -0.34), (-0.34, 0.34), (0.34, 0.34)):
         cyl("post", (x, y, 1.84), 0.04, 0.44, wood, verts=8)
+        cube("post_cap", (x, y, 2.08), (0.07, 0.07, 0.03), gold, bev=0.003)
     roof("cap", (0, 0, 2.14), 0.88, 0.88, gold, rise=0.18)
     cyl("bowl", (0, 0, 1.8), 0.26, 0.14, gold, verts=16)
-    cone("flame", (0, 0, 2.14), 0.18, 0.5, fire, verts=8)
-    sphere("ember", (0.05, 0.02, 2.3), 0.07, ember, seg=8)
+    cone("flame", (0, 0, 2.14), 0.16, 0.46, fire, verts=8)
+    sphere("ember", (0.05, 0.02, 2.28), 0.06, ember, seg=8)
     cube("banner", (0.52, 0, 1.34), (0.022, 0.24, 0.44), red, bev=0.003)
+    cube("banner_gold", (0.52, 0, 1.56), (0.024, 0.26, 0.03), gold, bev=0.003)
     join_all("beacon", smooth=False)
     export("tower_beacon")
 
@@ -558,11 +648,12 @@ def build_beacon():
 def build_hero_guanyu():
     reset()
     cloth = mat("cloth", (0.08, 0.4, 0.24), roughness=0.48)
-    gold = mat("gold", (0.86, 0.66, 0.18), metallic=0.28, roughness=0.34)
+    gold = mat("gold", (0.72, 0.52, 0.14), metallic=0.28, roughness=0.34)
     skin = mat("skin", (0.78, 0.3, 0.22), roughness=0.46)
     hair = mat("hair", (0.06, 0.04, 0.03), roughness=0.62)
     blade = mat("blade", (0.86, 0.88, 0.9), metallic=0.28, roughness=0.3)
-    person(cloth, gold, skin, gold, bulk=1.28, tall=1.18, face_z=1.22)
+    person(cloth, cloth, skin, gold, bulk=1.28, tall=1.18, face_z=1.22)
+    cube("chest_gold", (0, 0.16, 1.08), (0.22, 0.04, 0.1), gold, bev=0.004)
     cube("beard", (0, 0.2, 0.92), (0.11, 0.06, 0.4), hair, bev=0.006)
     cube("beard2", (0, 0.21, 0.7), (0.07, 0.045, 0.2), hair, bev=0.004)
     cube("helm", (0, 0.02, 1.56), (0.28, 0.28, 0.12), gold, bev=0.008)
@@ -786,13 +877,25 @@ def build_portal():
     gold = mat("gold", (0.72, 0.54, 0.18), metallic=0.62, roughness=0.32)
     cube("base", (0, 0, 0.1), (1.4, 0.62, 0.1), dark, bev=0.012)
     cube("step", (0, 0.32, 0.06), (0.78, 0.24, 0.06), stone, bev=0.008)
-    cyl("pillar_l", (-0.98, 0, 0.98), 0.18, 1.64, stone, verts=10)
-    cyl("pillar_r", (0.98, 0, 0.98), 0.18, 1.64, stone, verts=10)
+    cyl("pillar_l", (-0.98, 0, 0.98), 0.18, 1.64, stone, verts=12)
+    cyl("pillar_r", (0.98, 0, 0.98), 0.18, 1.64, stone, verts=12)
+    for row in range(6):
+        cube("block_l", (-0.98, 0.16, 0.32 + row * 0.24), (0.16, 0.05, 0.09), dark if row % 2 == 0 else stone, bev=0.004)
+        cube("block_r", (0.98, 0.16, 0.32 + row * 0.24), (0.16, 0.05, 0.09), stone if row % 2 == 0 else dark, bev=0.004)
+    for z in (0.42, 0.78, 1.14, 1.5):
+        torus("band_l", (-0.98, 0, z), 0.19, 0.02, gold)
+        torus("band_r", (0.98, 0, z), 0.19, 0.02, gold)
     cube("cap_l", (-0.98, 0, 1.86), (0.3, 0.3, 0.09), gold, bev=0.008)
     cube("cap_r", (0.98, 0, 1.86), (0.3, 0.3, 0.09), gold, bev=0.008)
+    cone("crystal_l", (-0.98, 0, 2.08), 0.08, 0.28, rift, verts=6)
+    cone("crystal_r", (0.98, 0, 2.08), 0.08, 0.28, rift, verts=6)
     torus("ring", (0, 0, 1.28), 0.9, 0.11, stone, rot=(math.radians(90), 0, 0))
     torus("inner", (0, 0, 1.28), 0.68, 0.036, cyan, rot=(math.radians(90), 0, 0))
-    sphere("core", (0, 0, 1.28), 0.32, rift)
+    torus("glyph", (0, 0, 1.28), 0.78, 0.018, gold, rot=(math.radians(90), 0, 0))
+    sphere("core", (0, 0, 1.28), 0.28, rift)
+    for a in range(6):
+        ang = a * math.tau / 6
+        ico("shard", (math.cos(ang) * 0.42, 0.06, 1.28 + math.sin(ang) * 0.42), 0.07, rift, sub=2)
     for a in range(8):
         ang = a * math.pi / 4
         cube("rune", (math.cos(ang) * 0.9, 0.08, 1.28 + math.sin(ang) * 0.9), (0.06, 0.034, 0.06), cyan, bev=0.003)
@@ -809,8 +912,18 @@ def build_fortress():
     cyan = mat("cyan", (0.2, 0.8, 0.95), emission=(0.15, 0.75, 1.0), emit=1.1)
     tile = mat("tile", (0.28, 0.18, 0.12), roughness=0.5)
     cube("wall", (0, 0, 0.78), (1.55, 0.64, 0.78), stone, bev=0.016)
+    for row in range(4):
+        for col in range(8):
+            cube(
+                "course",
+                (-1.35 + col * 0.38, 0.33, 0.28 + row * 0.28),
+                (0.17, 0.04, 0.12),
+                stone if (row + col) % 2 == 0 else dark,
+                bev=0.006,
+            )
     for x in (-1.28, -0.8, -0.32, 0.32, 0.8, 1.28):
         cube("merlon", (x, 0, 1.64), (0.18, 0.56, 0.15), stone, bev=0.008)
+        cube("merlon_cap", (x, 0, 1.74), (0.2, 0.58, 0.04), gold, bev=0.004)
     cube("gate", (0, 0.58, 0.54), (0.38, 0.065, 0.52), red, bev=0.008)
     cube("lintel", (0, 0.6, 1.1), (0.5, 0.085, 0.085), gold, bev=0.006)
     roof("roof", (0, 0, 1.92), 1.78, 0.98, tile, rise=0.24)
@@ -830,33 +943,47 @@ def build_fortress():
 def build_tree():
     reset()
     bark = mat("bark", (0.34, 0.2, 0.1), roughness=0.82)
-    leaf = mat("leaf", (0.18, 0.46, 0.16), roughness=0.7)
-    leaf2 = mat("leaf2", (0.26, 0.54, 0.2), roughness=0.66)
-    cyl("trunk", (0, 0, 0.7), 0.1, 1.4, bark, verts=8)
-    tiers = ((0.78, 0.62, 8), (1.12, 0.5, 7), (1.44, 0.38, 6), (1.72, 0.26, 5))
+    leaf = mat("leaf", (0.16, 0.42, 0.14), roughness=0.7)
+    leaf2 = mat("leaf2", (0.24, 0.5, 0.18), roughness=0.66)
+    leaf3 = mat("leaf3", (0.12, 0.34, 0.12), roughness=0.74)
+    cyl("trunk", (0, 0, 0.78), 0.12, 1.56, bark, verts=12)
+    for i in range(7):
+        torus("bark_ring", (0, 0, 0.26 + i * 0.18), 0.125, 0.012, bark)
+    for r in range(4):
+        ang = r * 1.57
+        cyl("root", (math.cos(ang) * 0.18, math.sin(ang) * 0.18, 0.08), 0.038, 0.3, bark, rot=(math.sin(ang) * 1.1, math.cos(ang) * 1.1, 0), verts=6)
+    tiers = ((0.78, 0.62, 9), (1.08, 0.54, 8), (1.36, 0.46, 8), (1.62, 0.36, 7), (1.86, 0.26, 6))
+    mats = (leaf, leaf2, leaf3)
     for ti, (z, radius, count) in enumerate(tiers):
-        cone("fan" + str(ti), (0, 0, z), radius, 0.22, leaf if ti % 2 == 0 else leaf2, verts=8, r2=radius * 0.18)
-        for i in range(count + 4):
-            ang = i * math.tau / (count + 4) + ti * 0.4
+        ico("core" + str(ti), (0, 0, z + 0.04), radius * 0.42, mats[ti % 3], scale=(1.15, 1.15, 0.7), sub=2)
+        for i in range(count):
+            ang = i * math.tau / count + ti * 0.41
             cyl(
                 "branch",
-                (math.cos(ang) * radius * 0.42, math.sin(ang) * radius * 0.42, z - 0.04),
-                0.02,
-                radius * 0.85,
+                (math.cos(ang) * radius * 0.34, math.sin(ang) * radius * 0.34, z - 0.02),
+                0.014,
+                radius * 0.78,
                 bark,
                 rot=(math.sin(ang) * 1.15, math.cos(ang) * 1.15, 0),
-                verts=5,
+                verts=6,
             )
-            cone(
-                "needle",
-                (math.cos(ang) * radius * 0.78, math.sin(ang) * radius * 0.78, z + 0.02),
-                0.09,
-                0.34,
-                leaf2 if i % 2 == 0 else leaf,
-                rot=(math.sin(ang) * 1.2, -math.cos(ang) * 1.2, 0),
-                verts=5,
+            ico(
+                "clump",
+                (math.cos(ang) * radius * 0.72, math.sin(ang) * radius * 0.72, z + 0.02),
+                0.13 + (i % 3) * 0.02,
+                mats[(ti + i) % 3],
+                scale=(1.2, 1.05, 0.62),
+                sub=2,
             )
-    cone("tip", (0, 0, 2.02), 0.1, 0.36, leaf2, verts=6)
+            ico(
+                "tuft",
+                (math.cos(ang) * radius * 0.98, math.sin(ang) * radius * 0.98, z - 0.04),
+                0.08,
+                mats[(ti + i + 1) % 3],
+                scale=(1.15, 0.9, 0.55),
+                sub=1,
+            )
+    ico("tip", (0, 0, 2.12), 0.12, leaf2, scale=(0.9, 0.9, 1.15), sub=2)
     join_all("tree")
     export("tree")
 
@@ -866,23 +993,39 @@ def build_tree_oak():
     bark = mat("bark", (0.36, 0.22, 0.1), roughness=0.8)
     leaf = mat("leaf", (0.22, 0.5, 0.16), roughness=0.68)
     leaf2 = mat("leaf2", (0.32, 0.58, 0.18), roughness=0.64)
-    cyl("trunk", (0, 0, 0.62), 0.13, 1.24, bark, verts=10)
+    cyl("trunk", (0, 0, 0.64), 0.15, 1.28, bark, verts=12)
+    for i in range(5):
+        torus("bark_ring", (0, 0, 0.24 + i * 0.18), 0.155, 0.014, bark)
+    for r in range(4):
+        ang = r * 1.57
+        cyl("root", (math.cos(ang) * 0.18, math.sin(ang) * 0.18, 0.07), 0.04, 0.32, bark, rot=(math.sin(ang), math.cos(ang), 0), verts=6)
+    leaf3 = mat("leaf3", (0.18, 0.42, 0.14), roughness=0.72)
     branches = (
         (0.38, 0.08, 1.12, 0.7, 0.35, 0.62),
         (-0.34, -0.1, 1.05, -0.65, -0.25, 0.58),
         (0.08, 0.36, 1.22, 0.2, 0.85, 0.55),
         (-0.1, -0.34, 1.16, -0.25, -0.8, 0.52),
         (0.22, -0.22, 1.34, 0.45, -0.4, 0.46),
+        (-0.26, 0.22, 1.28, -0.4, 0.5, 0.5),
+        (0.3, 0.18, 1.4, 0.55, 0.3, 0.42),
+        (-0.18, -0.26, 1.38, -0.35, -0.55, 0.4),
+        (0.12, 0.28, 1.48, 0.2, 0.55, 0.36),
+        (-0.22, 0.08, 1.5, -0.4, 0.15, 0.34),
+        (0.16, -0.3, 1.46, 0.3, -0.6, 0.34),
     )
+    mats = (leaf, leaf2, leaf3)
     for i, (x, y, z, rx, ry, length) in enumerate(branches):
-        cyl("branch" + str(i), (x, y, z), 0.04, length, bark, rot=(ry, rx, 0), verts=6)
+        cyl("branch" + str(i), (x, y, z), 0.038, length, bark, rot=(ry, rx, 0), verts=6)
         tip_x = x + math.sin(rx) * length * 0.55
         tip_y = y + math.sin(ry) * length * 0.55
         tip_z = z + math.cos(rx) * length * 0.28
-        ico("clump" + str(i), (tip_x, tip_y, tip_z + 0.12), 0.2, leaf if i % 2 == 0 else leaf2, scale=(1.15, 1.0, 0.72), sub=2)
-        ico("leafbit" + str(i), (tip_x * 0.7, tip_y * 0.7, tip_z + 0.22), 0.13, leaf2 if i % 2 == 0 else leaf, scale=(1.05, 0.9, 0.7), sub=2)
-        ico("leaflite" + str(i), (tip_x * 1.05, tip_y * 0.9, tip_z + 0.04), 0.09, leaf, scale=(1.1, 0.8, 0.6), sub=2)
-    ico("crown", (0.0, 0.02, 1.62), 0.18, leaf, scale=(1.1, 1.0, 0.75), sub=1)
+        ico("clump" + str(i), (tip_x, tip_y, tip_z + 0.1), 0.13, mats[i % 3], scale=(1.25, 1.1, 0.62), sub=2)
+        ico("leafbit" + str(i), (tip_x * 0.72, tip_y * 0.72, tip_z + 0.2), 0.09, mats[(i + 1) % 3], scale=(1.15, 1.0, 0.6), sub=2)
+        ico("leaflite" + str(i), (tip_x * 1.08, tip_y * 0.92, tip_z + 0.02), 0.07, mats[(i + 2) % 3], scale=(1.2, 0.9, 0.52), sub=2)
+        ico("hang" + str(i), (tip_x * 1.12, tip_y * 1.05, tip_z - 0.06), 0.06, leaf3, scale=(1.05, 0.85, 0.62), sub=1)
+        ico("spray" + str(i), (tip_x * 0.9 + 0.06, tip_y * 0.85 - 0.04, tip_z + 0.16), 0.055, mats[i % 3], scale=(1.3, 0.8, 0.5), sub=1)
+    ico("crown", (0.0, 0.02, 1.66), 0.2, leaf, scale=(1.15, 1.05, 0.78), sub=2)
+    ico("crown2", (0.1, -0.08, 1.58), 0.14, leaf2, scale=(1.1, 1.0, 0.7), sub=2)
     join_all("oak")
     export("tree_oak")
 
@@ -983,7 +1126,7 @@ def build_grass():
         blades.append((
             math.cos(ang) * (0.02 + (i % 5) * 0.012),
             math.sin(ang) * (0.02 + (i % 4) * 0.012),
-            0.12 + (i % 6) * 0.02,
+            0.16 + (i % 6) * 0.028,
             blade if i % 2 == 0 else blade2,
         ))
     for i, (x, y, h, m) in enumerate(blades):
@@ -1022,6 +1165,8 @@ def build_path():
         cube("cobble" + str(i), (x, y, 0.07), (w, d, 0.04), stone if i % 2 == 0 else edge, rot=(0, 0, yaw), bev=0.008)
         if i % 2 == 0:
             sphere("chip" + str(i), (x + 0.03, y - 0.02, 0.09), 0.018, dark, seg=8)
+        if i % 3 == 0:
+            sphere("moss" + str(i), (x - 0.02, y + 0.03, 0.085), 0.022, edge, scale=(1.3, 1.0, 0.35), seg=8)
     join_all("path", smooth=False)
     export("path_tile")
 
