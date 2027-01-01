@@ -61,93 +61,122 @@ function canvasTexture(draw, size, repeatX, repeatY) {
 
 function makeGrassTexture() {
   return canvasTexture((ctx, size) => {
-    ctx.fillStyle = "#35642c";
+    ctx.fillStyle = "#2f5a28";
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 80; i++) {
       const x = hash(i * 8.4) * size;
       const y = hash(i * 9.1 + 3) * size;
-      ctx.fillStyle = i % 2 ? "rgba(42, 78, 32, 0.28)" : "rgba(78, 108, 42, 0.22)";
+      const tone = i % 3;
+      ctx.fillStyle = tone === 0 ? "rgba(36, 70, 28, 0.42)" : tone === 1 ? "rgba(92, 118, 46, 0.34)" : "rgba(58, 86, 34, 0.3)";
       ctx.beginPath();
-      ctx.ellipse(x, y, 40 + hash(i) * 70, 24 + hash(i * 2) * 40, hash(i * 3) * 3, 0, Math.PI * 2);
+      ctx.ellipse(x, y, 36 + hash(i) * 90, 20 + hash(i * 2) * 52, hash(i * 3) * 3, 0, Math.PI * 2);
       ctx.fill();
     }
-    for (let i = 0; i < 56000; i++) {
+    for (let i = 0; i < 72000; i++) {
       const x = hash(i * 1.7) * size;
       const y = hash(i * 2.9 + 4) * size;
-      const g = 68 + hash(i * 3.3) * 78;
-      ctx.fillStyle = `rgba(${28 + hash(i) * 24}, ${g}, ${24 + hash(i * 4.1) * 22}, 0.5)`;
-      ctx.fillRect(x, y, 1.6, 2.4 + hash(i * 5.2) * 5);
+      const g = 62 + hash(i * 3.3) * 92;
+      ctx.fillStyle = `rgba(${24 + hash(i) * 30}, ${g}, ${20 + hash(i * 4.1) * 26}, 0.58)`;
+      ctx.fillRect(x, y, 1.4, 2.2 + hash(i * 5.2) * 6);
     }
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 90; i++) {
       const x = hash(i * 11.2) * size;
       const y = hash(i * 13.7 + 2) * size;
-      const r = 16 + hash(i * 17.1) * 46;
+      const r = 14 + hash(i * 17.1) * 54;
       const grd = ctx.createRadialGradient(x, y, 2, x, y, r);
-      grd.addColorStop(0, "rgba(98, 74, 38, 0.38)");
-      grd.addColorStop(1, "rgba(98, 74, 38, 0)");
+      grd.addColorStop(0, "rgba(112, 82, 40, 0.5)");
+      grd.addColorStop(1, "rgba(112, 82, 40, 0)");
       ctx.fillStyle = grd;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 160; i++) {
       const x = hash(i * 19.4) * size;
       const y = hash(i * 23.8 + 6) * size;
-      ctx.fillStyle = `rgba(46, 78, 36, ${0.18 + hash(i) * 0.2})`;
+      ctx.fillStyle = `rgba(34, 64, 28, ${0.22 + hash(i) * 0.28})`;
       ctx.beginPath();
-      ctx.ellipse(x, y, 10 + hash(i * 3) * 18, 6 + hash(i * 5) * 10, hash(i) * 3, 0, Math.PI * 2);
+      ctx.ellipse(x, y, 8 + hash(i * 3) * 22, 5 + hash(i * 5) * 12, hash(i) * 3, 0, Math.PI * 2);
       ctx.fill();
     }
-    for (let i = 0; i < 520; i++) {
+    for (let i = 0; i < 1100; i++) {
       const x = hash(i * 29.1) * size;
       const y = hash(i * 31.7 + 4) * size;
-      ctx.strokeStyle = `rgba(${70 + hash(i) * 40}, ${110 + hash(i * 2) * 50}, ${40 + hash(i * 3) * 20}, 0.55)`;
+      ctx.strokeStyle = `rgba(${64 + hash(i) * 50}, ${108 + hash(i * 2) * 60}, ${36 + hash(i * 3) * 24}, 0.62)`;
+      ctx.lineWidth = 1 + hash(i * 6) * 0.8;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + (hash(i * 4) - 0.5) * 6, y - 5 - hash(i * 5) * 6);
+      ctx.quadraticCurveTo(x + (hash(i * 4) - 0.5) * 5, y - 3, x + (hash(i * 7) - 0.5) * 8, y - 6 - hash(i * 5) * 8);
       ctx.stroke();
     }
-    for (let i = 0; i < 220; i++) {
+    for (let i = 0; i < 420; i++) {
       const x = hash(i * 41.2) * size;
       const y = hash(i * 43.8 + 2) * size;
-      ctx.fillStyle = hash(i) > 0.5 ? "rgba(214, 92, 110, 0.7)" : "rgba(230, 196, 72, 0.7)";
+      ctx.fillStyle = hash(i) > 0.66 ? "rgba(214, 92, 110, 0.78)" : hash(i) > 0.33 ? "rgba(230, 196, 72, 0.78)" : "rgba(236, 236, 220, 0.7)";
       ctx.beginPath();
-      ctx.arc(x, y, 1.6, 0, Math.PI * 2);
+      ctx.arc(x, y, 1.4 + hash(i * 2) * 1.2, 0, Math.PI * 2);
       ctx.fill();
     }
-  }, 1024, 12, 8);
+    for (let i = 0; i < 180; i++) {
+      const x = hash(i * 53.3) * size;
+      const y = hash(i * 57.1 + 5) * size;
+      ctx.fillStyle = "rgba(90, 86, 74, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(x, y, 2 + hash(i) * 3, 1.4 + hash(i * 2) * 2, hash(i * 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }, 1536, 8, 6);
 }
 
 function makeDirtTexture() {
   return canvasTexture((ctx, size) => {
-    ctx.fillStyle = "#6a5334";
+    ctx.fillStyle = "#5e492c";
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 18000; i++) {
+    for (let i = 0; i < 28000; i++) {
       const x = hash(i * 2.1) * size;
       const y = hash(i * 3.4 + 1) * size;
-      const v = 70 + hash(i * 4.4) * 50;
-      ctx.fillStyle = `rgba(${v}, ${v * 0.72}, ${v * 0.42}, 0.45)`;
+      const v = 62 + hash(i * 4.4) * 62;
+      ctx.fillStyle = `rgba(${v}, ${v * 0.72}, ${v * 0.42}, 0.5)`;
       ctx.fillRect(x, y, 2, 2);
     }
-  }, 512, 6, 6);
+    for (let i = 0; i < 80; i++) {
+      const x = hash(i * 9.2) * size;
+      const y = hash(i * 11.4 + 2) * size;
+      ctx.strokeStyle = "rgba(48, 36, 20, 0.35)";
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 8 + hash(i) * 18, y + (hash(i * 2) - 0.5) * 10);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 60; i++) {
+      const x = hash(i * 15.1) * size;
+      const y = hash(i * 17.6 + 4) * size;
+      ctx.fillStyle = "rgba(70, 92, 42, 0.28)";
+      ctx.beginPath();
+      ctx.ellipse(x, y, 6 + hash(i) * 10, 3 + hash(i * 3) * 5, hash(i), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }, 768, 8, 8);
 }
 
 function makeStoneTexture() {
   return canvasTexture((ctx, size) => {
     ctx.fillStyle = "#4a463c";
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 220; i++) {
+    for (let i = 0; i < 360; i++) {
       const x = hash(i * 7.1) * size;
       const y = hash(i * 9.3 + 3) * size;
-      const w = 18 + hash(i * 2.2) * 36;
-      const h = 12 + hash(i * 3.6) * 24;
-      const v = 70 + hash(i * 5.5) * 40;
+      const w = 14 + hash(i * 2.2) * 32;
+      const h = 10 + hash(i * 3.6) * 20;
+      const v = 64 + hash(i * 5.5) * 48;
       ctx.fillStyle = `rgb(${v}, ${v - 4}, ${v - 12})`;
       ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = "rgba(30, 28, 24, 0.45)";
+      ctx.strokeStyle = "rgba(30, 28, 24, 0.5)";
       ctx.strokeRect(x, y, w, h);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+      ctx.fillRect(x + 2, y + 2, w * 0.4, 2);
     }
-  }, 512, 4, 3);
+  }, 768, 5, 4);
 }
 
 function makeSky() {
@@ -211,7 +240,7 @@ function cloneModel(proto, shadows = true) {
 
 export async function createView(canvas, config, pathTiles) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -280,8 +309,8 @@ export async function createView(canvas, config, pathTiles) {
   const hills = new THREE.Group();
   [[-4, -2, 3.2, 0x3d5a34], [24, -1, 3.8, 0x355230], [-3, 12, 2.8, 0x456038], [23, 12, 3.4, 0x3a5530], [10, -4.5, 4.2, 0x314c2c]].forEach(([x, z, s, color], i) => {
     const hill = new THREE.Mesh(
-      new THREE.SphereGeometry(s, 14, 10),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.95 })
+      new THREE.SphereGeometry(s, 22, 14),
+      new THREE.MeshStandardMaterial({ map: grassMap, color, roughness: 0.95 })
     );
     hill.position.set(x, -s * 0.55, z);
     hill.scale.set(1.4, 0.55, 1.1);
@@ -335,11 +364,18 @@ export async function createView(canvas, config, pathTiles) {
         bush.position.set(((c % 3) - 1) * 0.12, 0, ((r % 3) - 1) * 0.1);
         bush.scale.setScalar(0.85 + (c % 3) * 0.08);
         group.add(bush);
-      } else if (h === 5) {
+      } else if (h === 5 || h === 7) {
         const rock = cloneModel(protos.rock);
         rock.position.set(0.08, 0, -0.06);
         rock.rotation.y = c * 0.4;
+        rock.scale.setScalar(h === 7 ? 0.78 : 1);
         group.add(rock);
+        if (h === 7) {
+          const bush = cloneModel(protos.bush);
+          bush.position.set(-0.16, 0, 0.12);
+          bush.scale.setScalar(0.62);
+          group.add(bush);
+        }
       } else if (h === 1 || h === 6 || h === 11 || h === 14) {
         const tuft = cloneModel(protos.grass, false);
         tuft.position.set(-0.1, 0, 0.08);
@@ -388,6 +424,11 @@ export async function createView(canvas, config, pathTiles) {
         }
       }
       if (!(edge && (h === 0 || h === 4 || h === 9))) {
+        const extraTuft3 = cloneModel(protos.grass, false);
+        extraTuft3.position.set(((c * 7 + r) % 5 - 2) * 0.07, 0, ((r * 3 + c) % 5 - 2) * 0.06);
+        extraTuft3.rotation.y = c * 1.3 + r * 0.4;
+        extraTuft3.scale.setScalar(0.58 + (h % 3) * 0.06);
+        group.add(extraTuft3);
         const extraTuft = cloneModel(protos.grass, false);
         extraTuft.position.set(((c * 3 + r) % 5 - 2) * 0.08, 0, ((r * 5 + c) % 5 - 2) * 0.07);
         extraTuft.rotation.y = c * 0.9 + r;

@@ -41,7 +41,7 @@ def paint_kind(name, metallic, roughness):
     return "plain"
 
 
-def make_painted_image(name, color, kind, size=384):
+def make_painted_image(name, color, kind, size=512):
     key = (kind, tuple(round(c, 4) for c in color), size)
     cached = PAINT_CACHE.get(key)
     if cached is not None:
@@ -57,63 +57,69 @@ def make_painted_image(name, color, kind, size=384):
             shade = 1.0
             tint = [0.0, 0.0, 0.0]
             if kind == "wood":
-                plank = y // 9
-                shade = 0.68 + 0.36 * math.sin(x * 0.55 + plank * 1.9 + n * 2.4) + (n2 - 0.5) * 0.22
-                shade += 0.1 * math.sin(x * 1.4 + y * 0.09)
-                if y % 9 < 2:
-                    shade *= 0.5
-                if n3 > 0.86:
-                    shade *= 0.62
-                if x % 48 < 2:
-                    shade *= 0.7
-            elif kind == "stone":
-                cell_x, cell_y = 12, 9
-                shade = 0.64 + n * 0.34 + ((x // cell_x) + (y // cell_y)) % 2 * 0.16
-                if x % cell_x < 2 or y % cell_y < 2:
-                    shade *= 0.42
-                if n3 > 0.8:
-                    shade *= 0.72
-                if (x + y * 2) % 7 < 1:
-                    shade *= 0.84
-                if n2 > 0.88:
-                    tint = [0.04, 0.03, -0.02]
-            elif kind == "leaf":
-                shade = 0.58 + n * 0.52
-                if n2 > 0.62:
-                    shade *= 0.58
-                if (x + y * 3) % 8 < 2:
-                    shade = min(1.34, shade + 0.24)
-                if n3 > 0.88:
-                    shade = min(1.36, shade + 0.16)
-                if (x * 2 + y) % 13 < 1:
-                    shade *= 0.72
-            elif kind == "metal":
-                plate_x, plate_y = 18, 14
-                px, py = x % plate_x, y % plate_y
-                shade = 0.52 + n * 0.2 + ((x // plate_x) + (y // plate_y)) % 2 * 0.22
-                shade += 0.14 * math.sin(x * 0.34 + y * 0.11)
-                shade += 0.08 * math.sin(x * 0.9 + y * 0.4)
-                if py < 3 or px < 3:
-                    shade *= 0.32
-                if 6 <= px <= 10 and 5 <= py <= 9:
-                    shade = min(1.55, shade + 0.48)
-                if px > 18:
-                    shade = min(1.42, shade + 0.28)
-                if py > 14:
-                    shade = min(1.36, shade + 0.18)
-                if n3 > 0.9:
-                    shade *= 0.78
-            elif kind == "cloth":
-                shade = 0.56 + 0.38 * math.sin(x * 0.16) * math.sin(y * 0.14) + n * 0.2
-                shade += 0.1 * math.sin(x * 0.48 + y * 0.22)
-                if y % 11 < 2:
-                    shade *= 0.42
-                if x % 13 < 2:
+                plank = y // 7
+                shade = 0.62 + 0.42 * math.sin(x * 0.62 + plank * 2.1 + n * 2.6) + (n2 - 0.5) * 0.26
+                shade += 0.12 * math.sin(x * 1.6 + y * 0.11)
+                if y % 7 < 2:
+                    shade *= 0.44
+                if n3 > 0.82:
                     shade *= 0.56
-                if 4 <= (y % 22) <= 7:
-                    shade = min(1.38, shade + 0.26)
-                if n3 > 0.9:
+                if x % 36 < 2:
+                    shade *= 0.64
+                if (x + plank * 5) % 17 < 1:
+                    shade *= 0.78
+            elif kind == "stone":
+                cell_x, cell_y = 10, 8
+                shade = 0.58 + n * 0.38 + ((x // cell_x) + (y // cell_y)) % 2 * 0.18
+                if x % cell_x < 2 or y % cell_y < 2:
+                    shade *= 0.36
+                if n3 > 0.76:
+                    shade *= 0.68
+                if (x + y * 2) % 6 < 1:
+                    shade *= 0.8
+                if n2 > 0.84:
+                    tint = [0.05, 0.035, -0.025]
+                if 3 <= (x % cell_x) <= 5 and 2 <= (y % cell_y) <= 4:
+                    shade = min(1.28, shade + 0.12)
+            elif kind == "leaf":
+                shade = 0.52 + n * 0.58
+                if n2 > 0.58:
+                    shade *= 0.52
+                if (x + y * 3) % 7 < 2:
+                    shade = min(1.4, shade + 0.28)
+                if n3 > 0.84:
+                    shade = min(1.42, shade + 0.18)
+                if (x * 2 + y) % 11 < 1:
+                    shade *= 0.66
+                if (x + y * 5) % 19 < 1:
+                    tint = [0.03, 0.05, -0.02]
+            elif kind == "metal":
+                plate_x, plate_y = 14, 11
+                px, py = x % plate_x, y % plate_y
+                shade = 0.46 + n * 0.22 + ((x // plate_x) + (y // plate_y)) % 2 * 0.26
+                shade += 0.16 * math.sin(x * 0.4 + y * 0.13)
+                shade += 0.1 * math.sin(x * 1.05 + y * 0.46)
+                if py < 2 or px < 2:
+                    shade *= 0.26
+                if 5 <= px <= 8 and 4 <= py <= 7:
+                    shade = min(1.62, shade + 0.54)
+                if px > plate_x - 3:
+                    shade = min(1.46, shade + 0.22)
+                if n3 > 0.88:
                     shade *= 0.74
+            elif kind == "cloth":
+                shade = 0.5 + 0.42 * math.sin(x * 0.18) * math.sin(y * 0.16) + n * 0.22
+                shade += 0.12 * math.sin(x * 0.54 + y * 0.26)
+                if y % 9 < 2:
+                    shade *= 0.36
+                if x % 11 < 2:
+                    shade *= 0.5
+                if 3 <= (y % 18) <= 6:
+                    shade = min(1.44, shade + 0.3)
+                if n3 > 0.86:
+                    shade *= 0.7
+                if (x + y) % 23 < 1:
+                    shade = min(1.36, shade + 0.16)
             elif kind == "skin":
                 shade = 0.84 + n * 0.18
                 tint = [0.08 * (n2 - 0.4), -0.04 * n, -0.05 * n2]
@@ -899,6 +905,11 @@ def build_portal():
     for a in range(8):
         ang = a * math.pi / 4
         cube("rune", (math.cos(ang) * 0.9, 0.08, 1.28 + math.sin(ang) * 0.9), (0.06, 0.034, 0.06), cyan, bev=0.003)
+    for a in range(12):
+        ang = a * math.tau / 12
+        cube("ring_stone", (math.cos(ang) * 0.9, 0.02, 1.28 + math.sin(ang) * 0.9), (0.1, 0.08, 0.08), dark if a % 2 == 0 else stone, rot=(0, 0, ang), bev=0.004)
+    cube("lintel", (0, 0, 2.18), (1.15, 0.16, 0.1), stone, bev=0.008)
+    cube("lintel_gold", (0, 0.08, 2.18), (0.7, 0.04, 0.04), gold, bev=0.003)
     join_all("portal")
     export("portal")
 
@@ -925,7 +936,13 @@ def build_fortress():
         cube("merlon", (x, 0, 1.64), (0.18, 0.56, 0.15), stone, bev=0.008)
         cube("merlon_cap", (x, 0, 1.74), (0.2, 0.58, 0.04), gold, bev=0.004)
     cube("gate", (0, 0.58, 0.54), (0.38, 0.065, 0.52), red, bev=0.008)
+    cube("gate_plank", (0, 0.62, 0.54), (0.04, 0.02, 0.48), dark, bev=0.002)
+    cube("gate_band", (0, 0.63, 0.54), (0.34, 0.018, 0.04), gold, bev=0.002)
     cube("lintel", (0, 0.6, 1.1), (0.5, 0.085, 0.085), gold, bev=0.006)
+    cube("window_l", (-0.7, 0.58, 0.92), (0.16, 0.04, 0.18), dark, bev=0.004)
+    cube("window_r", (0.7, 0.58, 0.92), (0.16, 0.04, 0.18), dark, bev=0.004)
+    cube("sill_l", (-0.7, 0.6, 0.82), (0.2, 0.04, 0.03), gold, bev=0.002)
+    cube("sill_r", (0.7, 0.6, 0.82), (0.2, 0.04, 0.03), gold, bev=0.002)
     roof("roof", (0, 0, 1.92), 1.78, 0.98, tile, rise=0.24)
     cube("ridge_gold", (0, 0, 2.18), (0.22, 0.84, 0.045), gold, bev=0.005)
     cyl("tower_l", (-1.55, 0, 1.18), 0.36, 2.26, stone, verts=10)
@@ -983,6 +1000,22 @@ def build_tree():
                 scale=(1.15, 0.9, 0.55),
                 sub=1,
             )
+            ico(
+                "needle",
+                (math.cos(ang + 0.18) * radius * 0.86, math.sin(ang + 0.18) * radius * 0.86, z + 0.06),
+                0.055,
+                mats[(ti + i + 2) % 3],
+                scale=(1.25, 0.8, 0.48),
+                sub=1,
+            )
+            cube(
+                "spray",
+                (math.cos(ang) * radius * 1.05, math.sin(ang) * radius * 1.05, z - 0.02),
+                (0.08, 0.03, 0.012),
+                mats[(ti + i) % 3],
+                rot=(math.sin(ang) * 0.8, math.cos(ang) * 0.8, ang),
+                bev=0.002,
+            )
     ico("tip", (0, 0, 2.12), 0.12, leaf2, scale=(0.9, 0.9, 1.15), sub=2)
     join_all("tree")
     export("tree")
@@ -1024,6 +1057,18 @@ def build_tree_oak():
         ico("leaflite" + str(i), (tip_x * 1.08, tip_y * 0.92, tip_z + 0.02), 0.07, mats[(i + 2) % 3], scale=(1.2, 0.9, 0.52), sub=2)
         ico("hang" + str(i), (tip_x * 1.12, tip_y * 1.05, tip_z - 0.06), 0.06, leaf3, scale=(1.05, 0.85, 0.62), sub=1)
         ico("spray" + str(i), (tip_x * 0.9 + 0.06, tip_y * 0.85 - 0.04, tip_z + 0.16), 0.055, mats[i % 3], scale=(1.3, 0.8, 0.5), sub=1)
+        ico("leafcard" + str(i), (tip_x * 1.18, tip_y * 1.1, tip_z + 0.08), 0.045, mats[(i + 1) % 3], scale=(1.4, 0.7, 0.42), sub=1)
+        ico("leafcard2" + str(i), (tip_x * 0.62, tip_y * 0.58, tip_z + 0.26), 0.05, mats[(i + 2) % 3], scale=(1.2, 0.85, 0.46), sub=1)
+        for k in range(4):
+            ang = i * 0.7 + k * 1.4
+            cube(
+                "leaflake" + str(i) + str(k),
+                (tip_x + math.cos(ang) * 0.1, tip_y + math.sin(ang) * 0.1, tip_z + 0.08 + (k % 2) * 0.05),
+                (0.07, 0.035, 0.012),
+                mats[(i + k) % 3],
+                rot=(0.4, ang, 0.3),
+                bev=0.002,
+            )
     ico("crown", (0.0, 0.02, 1.66), 0.2, leaf, scale=(1.15, 1.05, 0.78), sub=2)
     ico("crown2", (0.1, -0.08, 1.58), 0.14, leaf2, scale=(1.1, 1.0, 0.7), sub=2)
     join_all("oak")
@@ -1054,6 +1099,9 @@ def build_bush():
     ico("d", (0.04, -0.14, 0.16), 0.12, leaf2, sub=2)
     ico("e", (-0.08, 0.12, 0.2), 0.11, leaf, sub=2)
     ico("f", (0.1, 0.1, 0.26), 0.09, leaf2, sub=2)
+    ico("g", (-0.16, 0.08, 0.16), 0.08, leaf, sub=1)
+    ico("h", (0.14, -0.1, 0.18), 0.07, leaf2, sub=1)
+    ico("i", (0.0, 0.16, 0.24), 0.06, leaf, sub=1)
     join_all("bush")
     export("bush")
 
@@ -1067,6 +1115,8 @@ def build_rock():
     ico("moss", (-0.08, 0.05, 0.28), 0.13, moss, scale=(1.1, 0.8, 0.4), sub=2)
     ico("chip2", (-0.18, -0.1, 0.1), 0.1, rock, scale=(1.1, 0.7, 0.5), sub=2)
     ico("chip3", (0.08, -0.16, 0.08), 0.08, rock, scale=(0.9, 0.8, 0.45), sub=2)
+    ico("moss2", (0.12, -0.04, 0.26), 0.09, moss, scale=(1.0, 0.7, 0.35), sub=1)
+    ico("chip4", (-0.06, 0.16, 0.1), 0.07, rock, scale=(1.0, 0.75, 0.42), sub=1)
     join_all("rock")
     export("rock")
 
@@ -1121,7 +1171,7 @@ def build_grass():
     blade = mat("blade", (0.2, 0.46, 0.16), roughness=0.7)
     blade2 = mat("blade2", (0.28, 0.52, 0.18), roughness=0.66)
     blades = []
-    for i in range(18):
+    for i in range(28):
         ang = i * 0.7
         blades.append((
             math.cos(ang) * (0.02 + (i % 5) * 0.012),
@@ -1160,6 +1210,12 @@ def build_path():
         (-0.3, -0.04, 0.08, 0.09, -0.22),
         (0.3, -0.02, 0.08, 0.08, 0.16),
         (0.0, -0.32, 0.1, 0.07, 0.08),
+        (-0.28, 0.16, 0.07, 0.08, 0.28),
+        (0.28, 0.18, 0.07, 0.07, -0.24),
+        (-0.3, -0.28, 0.08, 0.07, 0.14),
+        (0.3, -0.3, 0.07, 0.08, -0.18),
+        (0.12, 0.3, 0.08, 0.06, 0.22),
+        (-0.14, 0.3, 0.07, 0.07, -0.12),
     )
     for i, (x, y, w, d, yaw) in enumerate(stones + extra):
         cube("cobble" + str(i), (x, y, 0.07), (w, d, 0.04), stone if i % 2 == 0 else edge, rot=(0, 0, yaw), bev=0.008)
