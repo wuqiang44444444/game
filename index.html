@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>裂隙守城 · 塔防</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23101828'/><path d='M12 44 L32 12 L52 44 Z' fill='%23d4a017'/><circle cx='32' cy='36' r='8' fill='%233ee0ff'/></svg>" />
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div class="brand">
+        <span class="brand-mark">裂</span>
+        <div>
+          <strong>裂隙守城</strong>
+          <small>魔兽 · 三国 · 星海</small>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat gold"><span>金币</span><b id="gold">0</b></div>
+        <div class="stat lives"><span>城防</span><b id="lives">0</b></div>
+        <div class="stat wave"><span>波次</span><b id="wave">0 / 10</b></div>
+        <div class="stat combo"><span>连斩</span><b id="combo">0</b></div>
+      </div>
+      <div class="controls">
+        <button type="button" id="btn-wave" class="primary">开始波次</button>
+        <button type="button" id="btn-speed">1×</button>
+        <button type="button" id="btn-pause">暂停</button>
+        <button type="button" id="btn-mute" title="音效">♪</button>
+      </div>
+    </header>
+
+    <div id="stage-wrap">
+      <canvas id="game" width="960" height="540"></canvas>
+      <aside id="hero-panel">
+        <div class="hero-head">
+          <div id="hero-portrait" class="portrait"></div>
+          <div>
+            <strong id="hero-name">英雄</strong>
+            <small id="hero-title">待命</small>
+          </div>
+        </div>
+        <div class="bars">
+          <div class="bar hp"><i id="hero-hp"></i><span id="hero-hp-text">HP</span></div>
+          <div class="bar xp"><i id="hero-xp"></i><span id="hero-xp-text">Lv.1</span></div>
+        </div>
+        <div class="abilities">
+          <button type="button" id="btn-q" class="ability"><kbd>Q</kbd><span id="q-name">技能</span><em id="q-cd"></em></button>
+          <button type="button" id="btn-w" class="ability"><kbd>W</kbd><span id="w-name">技能</span><em id="w-cd"></em></button>
+        </div>
+        <p class="hint">先选底部防御塔再点空地建造。右键或点路径移动英雄。点已建塔可升级。</p>
+      </aside>
+    </div>
+
+    <footer id="shop">
+      <div id="tower-cards"></div>
+      <div id="inspect" class="inspect hidden">
+        <div>
+          <strong id="inspect-name">防御塔</strong>
+          <small id="inspect-desc"></small>
+        </div>
+        <button type="button" id="btn-upgrade" class="primary">升级</button>
+        <button type="button" id="btn-sell">出售</button>
+      </div>
+    </footer>
+  </div>
+
+  <div id="overlay-title" class="overlay">
+    <div class="panel title-panel">
+      <p class="eyebrow">单人塔防 · 三界混战</p>
+      <h1>裂隙守城</h1>
+      <p class="lore">时空裂隙撕开九州。兽人战鼓、黄巾残兵与机械虫群涌向最后一座城关。布下防御塔，点将出征，守住裂隙尽头。</p>
+      <ul class="feature-list">
+        <li>放置并升级五类防御塔</li>
+        <li>选择一名英雄，走位释放技能</li>
+        <li>十波敌军，含两场首领战</li>
+      </ul>
+      <button type="button" id="btn-start" class="primary big">出征</button>
+    </div>
+  </div>
+
+  <div id="overlay-hero" class="overlay hidden">
+    <div class="panel">
+      <p class="eyebrow">点将</p>
+      <h2>选择出战英雄</h2>
+      <div id="hero-cards" class="hero-cards"></div>
+    </div>
+  </div>
+
+  <div id="overlay-pause" class="overlay hidden">
+    <div class="panel slim">
+      <h2>战局暂停</h2>
+      <button type="button" id="btn-resume" class="primary">继续</button>
+    </div>
+  </div>
+
+  <div id="overlay-result" class="overlay hidden">
+    <div class="panel slim">
+      <p class="eyebrow" id="result-eyebrow">战报</p>
+      <h2 id="result-title">胜利</h2>
+      <p id="result-text"></p>
+      <button type="button" id="btn-restart" class="primary big">再守一局</button>
+    </div>
+  </div>
+
+  <div id="banner" class="banner hidden"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
