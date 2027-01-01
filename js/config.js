@@ -148,7 +148,7 @@
     dong: { id: "dong", name: "虚空董卓", hp: 1680, speed: 22, gold: 140, xp: 90, radius: 24, color: "#ff5a6a", leak: 8, boss: true, armor: 0.2 },
   };
 
-  const WAVES = [
+  const OPENING_WAVES = [
     [{ type: "yellow", count: 14, gap: 0.7 }],
     [{ type: "yellow", count: 16, gap: 0.55 }, { type: "mite", count: 8, gap: 0.4 }],
     [{ type: "orc", count: 11, gap: 0.75 }, { type: "yellow", count: 11, gap: 0.5 }],
@@ -161,5 +161,73 @@
     [{ type: "dong", count: 1, gap: 1 }, { type: "iron", count: 11, gap: 0.65 }, { type: "mite", count: 18, gap: 0.3 }, { type: "mage", count: 8, gap: 0.5 }],
   ];
 
-  global.TD_CONFIG = { TILE, COLS, ROWS, PATH, TOWERS, HEROES, ENEMIES, WAVES };
+  function grow(base, wave) {
+    return Math.max(1, Math.round(base * (1 + (wave - 1) * 0.026)));
+  }
+
+  function laterWave(wave) {
+    const slot = ((wave - 1) % 10) + 1;
+    const gap = Math.max(0.22, 0.62 - wave * 0.0034);
+    if (slot === 1) return [{ type: "yellow", count: grow(16, wave), gap }, { type: "mite", count: grow(10, wave), gap: gap * 0.7 }];
+    if (slot === 2) return [{ type: "orc", count: grow(12, wave), gap: gap + 0.08 }, { type: "yellow", count: grow(12, wave), gap }];
+    if (slot === 3) return [{ type: "mite", count: grow(22, wave), gap: gap * 0.55 }, { type: "orc", count: grow(10, wave), gap }];
+    if (slot === 4) return [{ type: "iron", count: grow(12, wave), gap: gap + 0.12 }, { type: "yellow", count: grow(14, wave), gap }];
+    if (slot === 5) return [{ type: "beast", count: 1 + Math.floor(wave / 50), gap: 1.1 }, { type: "orc", count: grow(12, wave), gap }, { type: "mite", count: grow(12, wave), gap: gap * 0.65 }];
+    if (slot === 6) return [{ type: "mage", count: grow(12, wave), gap }, { type: "iron", count: grow(10, wave), gap: gap + 0.1 }];
+    if (slot === 7) return [{ type: "mite", count: grow(24, wave), gap: gap * 0.52 }, { type: "mage", count: grow(12, wave), gap }, { type: "orc", count: grow(12, wave), gap }];
+    if (slot === 8) return [{ type: "iron", count: grow(14, wave), gap: gap + 0.08 }, { type: "mage", count: grow(12, wave), gap }];
+    if (slot === 9) return [{ type: "iron", count: grow(14, wave), gap }, { type: "mage", count: grow(12, wave), gap }, { type: "beast", count: 1, gap: 1 }];
+    return [
+      { type: "dong", count: 1 + Math.floor(wave / 50), gap: 1.15 },
+      { type: "iron", count: grow(12, wave), gap },
+      { type: "mite", count: grow(18, wave), gap: gap * 0.55 },
+      { type: "mage", count: grow(10, wave), gap },
+    ];
+  }
+
+  const WAVES = OPENING_WAVES.concat(Array.from({ length: 90 }, (_, i) => laterWave(i + 11)));
+
+  const DIFFICULTIES = {
+    easy: {
+      id: "easy",
+      name: "简单",
+      tag: "宽裕布阵",
+      desc: "敌军更少、更脆，开局金币和城防都更宽裕。适合先熟悉路线和塔位。",
+      gold: 420,
+      lives: 30,
+      hp: 0.58,
+      speed: 0.86,
+      count: 0.72,
+      goldMul: 1.28,
+      hpScale: 0.042,
+    },
+    medium: {
+      id: "medium",
+      name: "中等",
+      tag: "标准战役",
+      desc: "标准数量和强度。需要像样的塔阵和英雄走位，但容错还在。",
+      gold: 300,
+      lives: 20,
+      hp: 1,
+      speed: 1,
+      count: 1,
+      goldMul: 1,
+      hpScale: 0.068,
+    },
+    hard: {
+      id: "hard",
+      name: "难",
+      tag: "全力死守",
+      desc: "开局更紧，敌军更多、更快、更硬。漏怪代价高，只有满阵升级并持续指挥英雄才守得住。",
+      gold: 220,
+      lives: 12,
+      hp: 1.78,
+      speed: 1.24,
+      count: 1.45,
+      goldMul: 0.7,
+      hpScale: 0.108,
+    },
+  };
+
+  global.TD_CONFIG = { TILE, COLS, ROWS, PATH, TOWERS, HEROES, ENEMIES, WAVES, DIFFICULTIES };
 })(window);

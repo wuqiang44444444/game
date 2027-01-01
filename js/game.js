@@ -26,6 +26,7 @@ let view = null;
     gold: document.getElementById("gold"),
     lives: document.getElementById("lives"),
     wave: document.getElementById("wave"),
+    diffLabel: document.getElementById("diff-label"),
     combo: document.getElementById("combo"),
     btnWave: document.getElementById("btn-wave"),
     btnSpeed: document.getElementById("btn-speed"),
@@ -51,6 +52,7 @@ let view = null;
     btnUpgrade: document.getElementById("btn-upgrade"),
     btnSell: document.getElementById("btn-sell"),
     overlayTitle: document.getElementById("overlay-title"),
+    overlayDiff: document.getElementById("overlay-diff"),
     overlayHero: document.getElementById("overlay-hero"),
     overlayPause: document.getElementById("overlay-pause"),
     overlayResult: document.getElementById("overlay-result"),
@@ -60,11 +62,13 @@ let view = null;
     banner: document.getElementById("banner"),
     toast: document.getElementById("toast"),
     heroCards: document.getElementById("hero-cards"),
+    diffCards: document.getElementById("diff-cards"),
   };
 
   let nextId = 1;
   const state = {
     mode: "title",
+    difficulty: "medium",
     gold: 300,
     lives: 20,
     wave: 0,
@@ -137,6 +141,9 @@ let view = null;
   }
 
   function xpNeed(level) { return 28 + level * 18; }
+  function diff() { return C.DIFFICULTIES[state.difficulty] || C.DIFFICULTIES.medium; }
+  const TOWER_MAX = 5;
+  const HERO_MAX = 20;
 
   function showBanner(text) {
     ui.banner.textContent = text;
@@ -164,9 +171,10 @@ let view = null;
   }
 
   function resetGame(heroId) {
+    const d = diff();
     state.mode = "play";
-    state.gold = 300;
-    state.lives = 20;
+    state.gold = d.gold;
+    state.lives = d.lives;
     state.wave = 0;
     state.waveActive = false;
     state.spawnQueue = [];
@@ -197,6 +205,7 @@ let view = null;
       cd: 0, q: 0, w: 0, facing: -1, dead: 0, attackFlash: 0,
     };
     ui.overlayTitle.classList.add("hidden");
+    ui.overlayDiff.classList.add("hidden");
     ui.overlayHero.classList.add("hidden");
     ui.overlayPause.classList.add("hidden");
     ui.overlayResult.classList.add("hidden");
@@ -230,8 +239,11 @@ let view = null;
     state.betweenTimer = 0;
     const wave = C.WAVES[state.wave - 1];
     const queue = [];
+    const d = diff();
     wave.forEach((group) => {
-      for (let i = 0; i < group.count; i++) queue.push({ type: group.type, gap: group.gap });
+      const boss = C.ENEMIES[group.type].boss;
+      const count = boss ? group.count : Math.max(1, Math.round(group.count * d.count));
+      for (let i = 0; i < count; i++) queue.push({ type: group.type, gap: group.gap });
     });
     state.spawnQueue = queue;
     state.spawnTimer = 0.2;
@@ -244,12 +256,13 @@ let view = null;
 
   function spawnEnemy(type) {
     const def = C.ENEMIES[type];
-    const scale = 1 + (state.wave - 1) * 0.08;
+    const d = diff();
+    const scale = (1 + (state.wave - 1) * d.hpScale) * d.hp;
     const p = posOnPath(0);
     state.enemies.push({
       id: uid(), type, dist: 0, x: p.x, y: p.y,
       hp: Math.round(def.hp * scale), maxHp: Math.round(def.hp * scale),
-      speed: def.speed, slow: 0, slowTimer: 0, hitFlash: 0, dead: false,
+      speed: def.speed * d.speed, slow: 0, slowTimer: 0, hitFlash: 0, dead: false,
     });
   }
 
@@ -263,7 +276,7 @@ let view = null;
     const hero = state.hero;
     if (!hero || hero.dead) return;
     hero.xp += n;
-    while (hero.xp >= xpNeed(hero.level) && hero.level < 10) {
+    while (hero.xp >= xpNeed(hero.level) && hero.level < HERO_MAX) {
       hero.xp -= xpNeed(hero.level);
       hero.level += 1;
       const st = heroStats(hero);
@@ -283,7 +296,7 @@ let view = null;
     state.combo += 1;
     state.comboTimer = 1.6;
     const bonus = state.combo >= 8 ? 3 : state.combo >= 4 ? 1 : 0;
-    addGold(def.gold + bonus, e.x, e.y);
+    addGold(Math.max(1, Math.round((def.gold + bonus) * diff().goldMul)), e.x, e.y);
     grantXp(def.xp);
     burst(e.x, e.y, def.color, def.boss ? 28 : 12, def.boss ? 160 : 90);
     if (def.boss) {
@@ -564,7 +577,7 @@ let view = null;
 
     if (state.waveActive && !state.spawnQueue.length && !state.enemies.length) {
       state.waveActive = false;
-      const bonus = 30 + state.wave * 8;
+      const bonus = Math.round((24 + state.wave * 5) * diff().goldMul);
       addGold(bonus);
       showBanner("波次肃清  +" + bonus + " 金");
       if (state.wave >= C.WAVES.length) return endGame(true);
@@ -640,7 +653,7 @@ let view = null;
     ui.resultEyebrow.textContent = win ? "大捷" : "城破";
     ui.resultTitle.textContent = win ? "裂隙暂封" : "防线失守";
     ui.resultText.textContent = win
-      ? "十波敌军尽灭。斩获 " + state.kills + "，余城防 " + state.lives + "。"
+      ? "一百波敌军尽灭。斩获 " + state.kills + "，余城防 " + state.lives + "。"
       : "敌军攻入城关。坚持到第 " + state.wave + " 波，斩获 " + state.kills + "。";
     if (win) SFX.win(); else SFX.lose();
     ui.banner.classList.add("hidden");
@@ -961,6 +974,7 @@ let view = null;
     ui.gold.textContent = String(state.gold);
     ui.lives.textContent = String(Math.max(0, state.lives));
     ui.wave.textContent = state.wave + " / " + C.WAVES.length;
+    ui.diffLabel.textContent = diff().name;
     ui.combo.textContent = String(state.combo);
     ui.btnWave.disabled = state.mode !== "play" || state.waveActive || state.wave >= C.WAVES.length;
     ui.btnWave.textContent = state.waveActive ? "敌军来袭" : state.wave === 0 ? "开始波次" : "下一波";
@@ -992,8 +1006,8 @@ let view = null;
       const st = towerStats(selected);
       ui.inspect.classList.remove("hidden");
       ui.inspectName.textContent = def.name + "  Lv." + selected.level;
-      ui.inspectDesc.textContent = selected.level >= 3 ? "已满级 · 出售 +" + st.sellValue : "升级 " + st.upgradeCost + " 金 · 出售 +" + st.sellValue;
-      ui.btnUpgrade.disabled = selected.level >= 3 || state.gold < st.upgradeCost;
+      ui.inspectDesc.textContent = selected.level >= TOWER_MAX ? "已满级 · 出售 +" + st.sellValue : "升级 " + st.upgradeCost + " 金 · 出售 +" + st.sellValue;
+      ui.btnUpgrade.disabled = selected.level >= TOWER_MAX || state.gold < st.upgradeCost;
       ui.btnSell.disabled = false;
     } else {
       ui.inspect.classList.add("hidden");
@@ -1015,6 +1029,22 @@ let view = null;
       });
       ui.towerCards.appendChild(btn);
     });
+    ui.diffCards.innerHTML = "";
+    Object.values(C.DIFFICULTIES).forEach((d) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "hero-card diff-card " + d.id;
+      btn.dataset.diff = d.id;
+      btn.innerHTML = "<div class='tag'>" + d.tag + "</div><h3>" + d.name + "</h3><p>" + d.desc + "</p><p>开局 " + d.gold + " 金 · 城防 " + d.lives + "</p>";
+      btn.addEventListener("click", () => {
+        state.difficulty = d.id;
+        ui.overlayDiff.classList.add("hidden");
+        ui.overlayHero.classList.remove("hidden");
+        state.mode = "hero";
+        syncHud();
+      });
+      ui.diffCards.appendChild(btn);
+    });
     ui.heroCards.innerHTML = "";
     Object.values(C.HEROES).forEach((h) => {
       const btn = document.createElement("button");
@@ -1032,12 +1062,13 @@ let view = null;
   document.getElementById("btn-start").addEventListener("click", () => {
     SFX.ensure();
     ui.overlayTitle.classList.add("hidden");
-    ui.overlayHero.classList.remove("hidden");
+    ui.overlayDiff.classList.remove("hidden");
+    state.mode = "diff";
   });
   document.getElementById("btn-restart").addEventListener("click", () => {
     ui.overlayResult.classList.add("hidden");
-    ui.overlayHero.classList.remove("hidden");
-    state.mode = "hero";
+    ui.overlayDiff.classList.remove("hidden");
+    state.mode = "diff";
   });
   ui.btnWave.addEventListener("click", startWave);
   const SPEEDS = [1, 2, 3, 5, 10, 20, 50, 100];
@@ -1061,7 +1092,7 @@ let view = null;
   ui.btnW.addEventListener("click", () => castAbility("w"));
   ui.btnUpgrade.addEventListener("click", () => {
     const t = state.towers.find((x) => x.id === state.selectedTowerId);
-    if (!t || t.level >= 3) return;
+    if (!t || t.level >= TOWER_MAX) return;
     const st = towerStats(t);
     if (state.gold < st.upgradeCost) return;
     state.gold -= st.upgradeCost;
@@ -1144,6 +1175,8 @@ let view = null;
         gold: state.gold,
         lives: state.lives,
         wave: state.wave,
+        waves: C.WAVES.length,
+        difficulty: state.difficulty,
         waveActive: state.waveActive,
         towers: state.towers.length,
         enemies: state.enemies.length,
@@ -1157,7 +1190,17 @@ let view = null;
     },
     start() {
       ui.overlayTitle.classList.add("hidden");
+      ui.overlayDiff.classList.remove("hidden");
+      state.mode = "diff";
+    },
+    pickDifficulty(id) {
+      if (!C.DIFFICULTIES[id]) return false;
+      state.difficulty = id;
+      ui.overlayDiff.classList.add("hidden");
       ui.overlayHero.classList.remove("hidden");
+      state.mode = "hero";
+      syncHud();
+      return true;
     },
     pickHero(id) { resetGame(id); },
     placeTower,

@@ -82,6 +82,8 @@ button.big { padding: 12px 28px; font-size: 18px; }
 .hero-card h3 { margin: 8px 0 4px; }
 .hero-card p { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .hero-card .tag { color: var(--gold); font-size: 12px; }
+.diff-card.hard { border-color: #ff5a6a; }
+.diff-card.easy { border-color: #3dcc8a; }
 
 .banner { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 15; padding: 10px 22px; border-radius: 999px; background: rgba(8, 12, 22, 0.88); border: 1px solid var(--gold); color: var(--gold); font-size: 22px; font-weight: 700; pointer-events: none; }
 .toast { position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); z-index: 16; padding: 8px 14px; border-radius: 10px; background: rgba(8,12,22,0.9); border: 1px solid var(--cyan); }

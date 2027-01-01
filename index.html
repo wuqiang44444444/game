@@ -20,7 +20,8 @@
       <div class="stats">
         <div class="stat gold"><span>金币</span><b id="gold">0</b></div>
         <div class="stat lives"><span>城防</span><b id="lives">0</b></div>
-        <div class="stat wave"><span>波次</span><b id="wave">0 / 10</b></div>
+        <div class="stat wave"><span>波次</span><b id="wave">0 / 100</b></div>
+        <div class="stat diff"><span>难度</span><b id="diff-label">中等</b></div>
         <div class="stat combo"><span>连斩</span><b id="combo">0</b></div>
       </div>
       <div class="controls">
@@ -75,9 +76,17 @@
       <ul class="feature-list">
         <li>放置并升级五类防御塔</li>
         <li>选择一名英雄，走位释放技能</li>
-        <li>十波敌军，含两场首领战</li>
+        <li>一百波敌军，可选简单、中等、难</li>
       </ul>
       <button type="button" id="btn-start" class="primary big">出征</button>
+    </div>
+  </div>
+
+  <div id="overlay-diff" class="overlay hidden">
+    <div class="panel">
+      <p class="eyebrow">战役</p>
+      <h2>选择难度</h2>
+      <div id="diff-cards" class="hero-cards"></div>
     </div>
   </div>
 
