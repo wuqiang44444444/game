@@ -22,12 +22,129 @@ const MODEL_FILES = {
   portal: "portal",
   fortress: "fortress",
   tree: "tree",
+  treeOak: "tree_oak",
+  treeDead: "tree_dead",
+  bush: "bush",
   rock: "rock",
+  lantern: "lantern",
+  grass: "grass",
   path: "path_tile",
 };
 
 function simToWorld(x, y) {
   return { x: x / SIM, z: y / SIM };
+}
+
+function hash(n) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+function canvasTexture(draw, size, repeatX, repeatY) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  draw(canvas.getContext("2d"), size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function makeGrassTexture() {
+  return canvasTexture((ctx, size) => {
+    ctx.fillStyle = "#3a6432";
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 14000; i++) {
+      const x = hash(i * 1.7) * size;
+      const y = hash(i * 2.9 + 4) * size;
+      const g = 68 + hash(i * 3.3) * 78;
+      ctx.fillStyle = `rgba(${28 + hash(i) * 24}, ${g}, ${24 + hash(i * 4.1) * 22}, 0.5)`;
+      ctx.fillRect(x, y, 1.6, 2.4 + hash(i * 5.2) * 5);
+    }
+    for (let i = 0; i < 22; i++) {
+      const x = hash(i * 11.2) * size;
+      const y = hash(i * 13.7 + 2) * size;
+      const r = 16 + hash(i * 17.1) * 46;
+      const grd = ctx.createRadialGradient(x, y, 2, x, y, r);
+      grd.addColorStop(0, "rgba(98, 74, 38, 0.38)");
+      grd.addColorStop(1, "rgba(98, 74, 38, 0)");
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 40; i++) {
+      const x = hash(i * 19.4) * size;
+      const y = hash(i * 23.8 + 6) * size;
+      ctx.fillStyle = `rgba(46, 78, 36, ${0.18 + hash(i) * 0.2})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 10 + hash(i * 3) * 18, 6 + hash(i * 5) * 10, hash(i) * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }, 512, 9, 6);
+}
+
+function makeDirtTexture() {
+  return canvasTexture((ctx, size) => {
+    ctx.fillStyle = "#6a5334";
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 5000; i++) {
+      const x = hash(i * 2.1) * size;
+      const y = hash(i * 3.4 + 1) * size;
+      const v = 70 + hash(i * 4.4) * 50;
+      ctx.fillStyle = `rgba(${v}, ${v * 0.72}, ${v * 0.42}, 0.45)`;
+      ctx.fillRect(x, y, 2, 2);
+    }
+  }, 256, 4, 4);
+}
+
+function makeStoneTexture() {
+  return canvasTexture((ctx, size) => {
+    ctx.fillStyle = "#4a463c";
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 80; i++) {
+      const x = hash(i * 7.1) * size;
+      const y = hash(i * 9.3 + 3) * size;
+      const w = 18 + hash(i * 2.2) * 36;
+      const h = 12 + hash(i * 3.6) * 24;
+      const v = 70 + hash(i * 5.5) * 40;
+      ctx.fillStyle = `rgb(${v}, ${v - 4}, ${v - 12})`;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = "rgba(30, 28, 24, 0.45)";
+      ctx.strokeRect(x, y, w, h);
+    }
+  }, 256, 3, 2);
+}
+
+function makeSky() {
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      top: { value: new THREE.Color(0x5d97c8) },
+      horizon: { value: new THREE.Color(0xe2c89a) },
+      bottom: { value: new THREE.Color(0x7d8f62) },
+    },
+    vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `
+      varying vec3 vP;
+      uniform vec3 top;
+      uniform vec3 horizon;
+      uniform vec3 bottom;
+      void main() {
+        float h = normalize(vP).y;
+        vec3 col = mix(horizon, top, smoothstep(0.02, 0.62, h));
+        col = mix(bottom, col, smoothstep(-0.28, 0.04, h));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(78, 28, 16), mat);
+  sky.frustumCulled = false;
+  return sky;
 }
 
 function prepare(root) {
@@ -60,32 +177,38 @@ export async function createView(canvas, config, pathTiles) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.98;
+  renderer.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x8eabc4);
-  scene.fog = new THREE.Fog(0x8eabc4, 26, 52);
+  scene.background = new THREE.Color(0xc9b48a);
+  scene.fog = new THREE.Fog(0xc9b48a, 34, 72);
+  scene.add(makeSky());
 
-  const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 140);
-  const camTarget = new THREE.Vector3(10, 0.2, 5.1);
-  camera.position.set(10.0, 13.6, 16.4);
+  const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 160);
+  const camTarget = new THREE.Vector3(10, 0.3, 5.05);
+  const camHome = new THREE.Vector3(10.0, 14.4, 17.0);
+  camera.position.copy(camHome);
   camera.lookAt(camTarget);
 
-  scene.add(new THREE.HemisphereLight(0xd7ecff, 0x3d4a32, 0.85));
-  const sun = new THREE.DirectionalLight(0xfff1d0, 1.7);
-  sun.position.set(8, 18, 10);
+  scene.add(new THREE.HemisphereLight(0xe7f2ff, 0x4a3a24, 0.72));
+  const sun = new THREE.DirectionalLight(0xffe2b0, 2.15);
+  sun.position.set(7, 18, 9);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.00025;
   sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 50;
+  sun.shadow.camera.far = 52;
   sun.shadow.camera.left = -18;
   sun.shadow.camera.right = 18;
   sun.shadow.camera.top = 16;
   sun.shadow.camera.bottom = -16;
   scene.add(sun);
-  const rim = new THREE.DirectionalLight(0x7ad7ff, 0.45);
-  rim.position.set(-10, 8, -6);
+  const rim = new THREE.DirectionalLight(0x8ec8ff, 0.38);
+  rim.position.set(-11, 7, -7);
   scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xffd7a8, 0.28);
+  fill.position.set(2, 6, 14);
+  scene.add(fill);
 
   const loader = new GLTFLoader();
   const protos = {};
@@ -94,9 +217,13 @@ export async function createView(canvas, config, pathTiles) {
     protos[key] = prepare(gltf.scene);
   }));
 
+  const grassMap = makeGrassTexture();
+  const dirtMap = makeDirtTexture();
+  const stoneMap = makeStoneTexture();
+
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(28, 18),
-    new THREE.MeshStandardMaterial({ color: 0x3f6b3a, roughness: 0.92, metalness: 0.02 })
+    new THREE.PlaneGeometry(28, 18, 28, 18),
+    new THREE.MeshStandardMaterial({ map: grassMap, roughness: 0.94, metalness: 0.02 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(10, 0, 5);
@@ -104,55 +231,140 @@ export async function createView(canvas, config, pathTiles) {
   scene.add(ground);
 
   const cliff = new THREE.Mesh(
-    new THREE.BoxGeometry(28.6, 0.7, 18.6),
-    new THREE.MeshStandardMaterial({ color: 0x2c3a2c, roughness: 0.95 })
+    new THREE.BoxGeometry(28.8, 0.85, 18.8),
+    new THREE.MeshStandardMaterial({ map: stoneMap, roughness: 0.92, color: 0x8a8474 })
   );
-  cliff.position.set(10, -0.4, 5);
+  cliff.position.set(10, -0.46, 5);
   cliff.receiveShadow = true;
   scene.add(cliff);
 
+  const hills = new THREE.Group();
+  [[-4, -2, 3.2, 0x3d5a34], [24, -1, 3.8, 0x355230], [-3, 12, 2.8, 0x456038], [23, 12, 3.4, 0x3a5530], [10, -4.5, 4.2, 0x314c2c]].forEach(([x, z, s, color], i) => {
+    const hill = new THREE.Mesh(
+      new THREE.SphereGeometry(s, 14, 10),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.95 })
+    );
+    hill.position.set(x, -s * 0.55, z);
+    hill.scale.set(1.4, 0.55, 1.1);
+    hill.receiveShadow = true;
+    hills.add(hill);
+    if (i % 2 === 0) {
+      const pine = cloneModel(protos.tree);
+      pine.position.set(x + 0.6, 0.15, z + 0.4);
+      pine.scale.setScalar(1.3);
+      hills.add(pine);
+    }
+  });
+  scene.add(hills);
+
+  const pathSet = new Set(pathTiles.map(([c, r]) => c + "," + r));
   const pathGroup = new THREE.Group();
   pathTiles.forEach(([c, r]) => {
+    const dirt = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.08, 1.08),
+      new THREE.MeshStandardMaterial({ map: dirtMap, roughness: 0.9, color: 0xc2a06a })
+    );
+    dirt.rotation.x = -Math.PI / 2;
+    dirt.position.set(c + 0.5, 0.012, r + 0.5);
+    dirt.receiveShadow = true;
+    pathGroup.add(dirt);
     const tile = cloneModel(protos.path);
-    tile.position.set(c + 0.5, 0.01, r + 0.5);
-    tile.scale.set(1.05, 1, 1.05);
+    tile.position.set(c + 0.5, 0.02, r + 0.5);
+    tile.rotation.y = ((c * 3 + r * 5) % 4) * 0.08;
     pathGroup.add(tile);
   });
   scene.add(pathGroup);
 
   const decor = new THREE.Group();
+  const decorTiles = new Map();
+  const lanternLights = [];
   for (let r = 0; r < config.ROWS; r++) {
     for (let c = 0; c < config.COLS; c++) {
-      if (pathTiles.some(([pc, pr]) => pc === c && pr === r)) continue;
+      if (pathSet.has(c + "," + r)) continue;
+      const group = new THREE.Group();
+      const edge = c === 0 || r === 0 || c === config.COLS - 1 || r === config.ROWS - 1;
       const h = (c * 19 + r * 11) % 17;
-      if (h === 0 || h === 5) {
-        const tree = cloneModel(protos.tree);
-        tree.position.set(c + 0.5, 0, r + 0.5);
-        tree.scale.setScalar(0.85 + ((c + r) % 3) * 0.08);
+      if (edge && (h === 0 || h === 4 || h === 9)) {
+        const kind = h === 0 ? "tree" : h === 4 ? "treeOak" : "treeDead";
+        const tree = cloneModel(protos[kind]);
+        tree.position.set(0, 0, 0);
+        tree.scale.setScalar(0.95 + ((c + r) % 3) * 0.1);
         tree.rotation.y = (c * 0.7 + r) % 6;
-        decor.add(tree);
-      } else if (h === 3) {
+        group.add(tree);
+      } else if (h === 2 || h === 8) {
+        const bush = cloneModel(protos.bush);
+        bush.position.set(((c % 3) - 1) * 0.12, 0, ((r % 3) - 1) * 0.1);
+        bush.scale.setScalar(0.85 + (c % 3) * 0.08);
+        group.add(bush);
+      } else if (h === 5) {
         const rock = cloneModel(protos.rock);
-        rock.position.set(c + 0.35, 0, r + 0.6);
-        decor.add(rock);
+        rock.position.set(0.08, 0, -0.06);
+        rock.rotation.y = c * 0.4;
+        group.add(rock);
+      } else if (h === 1 || h === 11) {
+        const tuft = cloneModel(protos.grass);
+        tuft.position.set(-0.1, 0, 0.08);
+        tuft.scale.setScalar(1.1);
+        group.add(tuft);
+        if (h === 11) {
+          const tuft2 = cloneModel(protos.grass);
+          tuft2.position.set(0.16, 0, -0.12);
+          tuft2.rotation.y = 1.2;
+          group.add(tuft2);
+        }
+      }
+      if (group.children.length) {
+        group.position.set(c + 0.5, 0, r + 0.5);
+        decor.add(group);
+        decorTiles.set(c + "," + r, group);
       }
     }
   }
+
+  pathTiles.forEach(([c, r], i) => {
+    if (i % 4 !== 1) return;
+    const sides = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+    for (const [dc, dr] of sides) {
+      const nc = c + dc;
+      const nr = r + dr;
+      if (nc < 0 || nr < 0 || nc >= config.COLS || nr >= config.ROWS) continue;
+      if (pathSet.has(nc + "," + nr)) continue;
+      if (decorTiles.has(nc + "," + nr) && decorTiles.get(nc + "," + nr).children.some((ch) => ch.userData.lantern)) continue;
+      const lamp = cloneModel(protos.lantern);
+      lamp.userData.lantern = true;
+      lamp.position.set(nc + 0.5, 0, nr + 0.5);
+      lamp.rotation.y = Math.atan2(-dc, -dr);
+      decor.add(lamp);
+      if (lanternLights.length < 6) {
+        const light = new THREE.PointLight(0xffb15a, 1.15, 4.2, 2);
+        light.position.set(nc + 0.5 + dc * -0.25, 1.05, nr + 0.5 + dr * -0.25);
+        scene.add(light);
+        lanternLights.push(light);
+      }
+      break;
+    }
+  });
   scene.add(decor);
 
   const portal = cloneModel(protos.portal);
   portal.position.set(0.5, 0, 1.5);
   portal.rotation.y = Math.PI / 2;
   scene.add(portal);
+  const portalLight = new THREE.PointLight(0x9a6cff, 2.4, 7, 2);
+  portalLight.position.set(0.5, 1.3, 1.5);
+  scene.add(portalLight);
 
   const fortress = cloneModel(protos.fortress);
   fortress.position.set(19.2, 0, 7.5);
   fortress.rotation.y = -Math.PI / 2;
   scene.add(fortress);
+  const gateLight = new THREE.PointLight(0x7ad7ff, 1.1, 5, 2);
+  gateLight.position.set(18.6, 1.4, 7.5);
+  scene.add(gateLight);
 
   const hover = new THREE.Mesh(
-    new THREE.BoxGeometry(0.92, 0.08, 0.92),
-    new THREE.MeshStandardMaterial({ color: 0x3dcc8a, transparent: true, opacity: 0.45, emissive: 0x1d6b45 })
+    new THREE.BoxGeometry(0.92, 0.06, 0.92),
+    new THREE.MeshStandardMaterial({ color: 0x3dcc8a, transparent: true, opacity: 0.42, emissive: 0x1d6b45 })
   );
   hover.visible = false;
   scene.add(hover);
@@ -208,7 +420,7 @@ export async function createView(canvas, config, pathTiles) {
     if (!mesh) {
       mesh = cloneModel(protos[tower.type]);
       mesh.userData.level = tower.level;
-      mesh.scale.setScalar(1.35);
+      mesh.scale.setScalar(1.48);
       unitLayer.add(mesh);
       towerMeshes.set(tower.id, mesh);
     }
@@ -220,7 +432,7 @@ export async function createView(canvas, config, pathTiles) {
     if (!mesh) {
       mesh = cloneModel(protos[enemy.type]);
       const boss = config.ENEMIES[enemy.type].boss;
-      mesh.scale.setScalar(boss ? 1.9 : 1.5);
+      mesh.scale.setScalar(boss ? 2.35 : 2.05);
       unitLayer.add(mesh);
       enemyMeshes.set(enemy.id, mesh);
     }
@@ -234,8 +446,8 @@ export async function createView(canvas, config, pathTiles) {
       mats.forEach((m) => {
         if (!m.emissive) return;
         if (on) {
-          m.emissive.setHex(0xffffff);
-          m.emissiveIntensity = 0.55;
+          m.emissive.setHex(0xfff1c8);
+          m.emissiveIntensity = 0.22;
         } else {
           m.emissive.copy(m.userData.baseEmissive);
           m.emissiveIntensity = m.userData.baseIntensity;
@@ -261,7 +473,7 @@ export async function createView(canvas, config, pathTiles) {
     state.enemies.forEach((e) => {
       if (e.dead) return;
       const w = simToWorld(e.x, e.y);
-      const p = project(w.x, w.z, config.ENEMIES[e.type].boss ? 2.3 : 1.55);
+      const p = project(w.x, w.z, config.ENEMIES[e.type].boss ? 2.8 : 2.05);
       if (!p.visible) return;
       const pct = Math.max(0, e.hp / e.maxHp);
       bits.push(`<div class="hp3d" style="left:${p.x}px;top:${p.y}px"><i style="width:${pct * 100}%"></i></div>`);
@@ -271,16 +483,21 @@ export async function createView(canvas, config, pathTiles) {
     });
     if (state.hero && !state.hero.dead) {
       const w = simToWorld(state.hero.x, state.hero.y);
-      const p = project(w.x, w.z, 2.05);
+      const p = project(w.x, w.z, 2.55);
       if (p.visible) bits.push(`<div class="tag3d hero" style="left:${p.x}px;top:${p.y}px">${config.HEROES[state.hero.id].name}</div>`);
     }
     state.floats.forEach((f) => {
       const w = simToWorld(f.x, f.y);
-      const p = project(w.x, w.z, 1.4);
+      const p = project(w.x, w.z, 1.5);
       if (!p.visible) return;
       bits.push(`<div class="float3d" style="left:${p.x}px;top:${p.y}px;color:${f.color}">${f.text}</div>`);
     });
     overlay.innerHTML = bits.join("");
+  }
+
+  function syncDecor(state) {
+    const occupied = new Set(state.towers.map((t) => t.c + "," + t.r));
+    for (const [key, group] of decorTiles) group.visible = !occupied.has(key);
   }
 
   function syncUnits(state) {
@@ -294,7 +511,7 @@ export async function createView(canvas, config, pathTiles) {
     state.towers.forEach((tower) => {
       const mesh = ensureTower(tower);
       mesh.position.set(tower.c + 0.5, 0, tower.r + 0.5);
-      const s = 1.35 + (tower.level - 1) * 0.1;
+      const s = 1.48 + (tower.level - 1) * 0.1;
       mesh.scale.setScalar(s);
       if (tower.type === "beacon") mesh.rotation.y = state.time * 0.4;
       setFlash(mesh, tower.flash > 0);
@@ -322,7 +539,7 @@ export async function createView(canvas, config, pathTiles) {
       if (heroId !== state.hero.id) {
         if (heroMesh) unitLayer.remove(heroMesh);
         heroMesh = cloneModel(protos[state.hero.id]);
-        heroMesh.scale.setScalar(1.7);
+        heroMesh.scale.setScalar(2.35);
         unitLayer.add(heroMesh);
         heroId = state.hero.id;
       }
@@ -349,12 +566,12 @@ export async function createView(canvas, config, pathTiles) {
         const b = shot.kind === "beam"
           ? simToWorld(shot.tx, shot.ty)
           : { x: a.x + Math.cos(shot.ang) * 7, z: a.z + Math.sin(shot.ang) * 7 };
-        const start = new THREE.Vector3(a.x, 0.9, a.z);
-        const end = new THREE.Vector3(b.x, 0.7, b.z);
+        const start = new THREE.Vector3(a.x, 0.95, a.z);
+        const end = new THREE.Vector3(b.x, 0.75, b.z);
         const dir = new THREE.Vector3().subVectors(end, start);
         const len = dir.length();
         const beam = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.05, 0.05, len, 6),
+          new THREE.CylinderGeometry(0.045, 0.045, len, 8),
           new THREE.MeshBasicMaterial({ color: shot.color || 0xffb347 })
         );
         beam.position.copy(start).add(end).multiplyScalar(0.5);
@@ -363,10 +580,10 @@ export async function createView(canvas, config, pathTiles) {
       } else if (shot.x != null) {
         const w = simToWorld(shot.x, shot.y);
         const ball = new THREE.Mesh(
-          new THREE.SphereGeometry(shot.kind === "arrow" ? 0.06 : 0.1, 8, 8),
-          new THREE.MeshStandardMaterial({ color: shot.color || "#fff", emissive: shot.color || "#fff", emissiveIntensity: 0.8 })
+          new THREE.SphereGeometry(shot.kind === "arrow" ? 0.055 : 0.1, 10, 10),
+          new THREE.MeshStandardMaterial({ color: shot.color || "#fff", emissive: shot.color || "#fff", emissiveIntensity: 0.9 })
         );
-        ball.position.set(w.x, 0.7, w.z);
+        ball.position.set(w.x, 0.75, w.z);
         fxLayer.add(ball);
       }
     });
@@ -383,7 +600,7 @@ export async function createView(canvas, config, pathTiles) {
     state.particles.forEach((p) => {
       const w = simToWorld(p.x, p.y);
       const bit = new THREE.Mesh(
-        new THREE.BoxGeometry(0.08, 0.08, 0.08),
+        new THREE.SphereGeometry(0.045, 6, 6),
         new THREE.MeshBasicMaterial({ color: p.color })
       );
       bit.position.set(w.x, 0.4 + (1 - p.life) * 0.6, w.z);
@@ -394,27 +611,35 @@ export async function createView(canvas, config, pathTiles) {
   function draw(state, selectedTower) {
     resize();
     portal.rotation.y = Math.PI / 2 + Math.sin(state.time * 1.4) * 0.08;
+    portalLight.intensity = 2.1 + Math.sin(state.time * 2.2) * 0.4;
+    lanternLights.forEach((light, i) => {
+      light.intensity = 1.05 + Math.sin(state.time * 3 + i) * 0.12;
+    });
     if (state.hover && state.selectedTowerType && state.mode === "play") {
       hover.visible = true;
-      hover.position.set(state.hover.c + 0.5, 0.06, state.hover.r + 0.5);
+      hover.position.set(state.hover.c + 0.5, 0.07, state.hover.r + 0.5);
     } else {
       hover.visible = false;
     }
     if (selectedTower) {
       rangeRing.visible = true;
-      rangeRing.position.set(selectedTower.c + 0.5, 0.04, selectedTower.r + 0.5);
+      rangeRing.position.set(selectedTower.c + 0.5, 0.05, selectedTower.r + 0.5);
       const range = (config.TOWERS[selectedTower.type].range + (selectedTower.level - 1) * 12) / SIM;
       rangeRing.scale.setScalar(range);
     } else {
       rangeRing.visible = false;
     }
     if (state.shake) {
-      camera.position.x = 10.0 + (Math.random() - 0.5) * state.shake * 0.02;
-      camera.position.y = 13.6 + (Math.random() - 0.5) * state.shake * 0.015;
+      camera.position.set(
+        camHome.x + (Math.random() - 0.5) * state.shake * 0.02,
+        camHome.y + (Math.random() - 0.5) * state.shake * 0.015,
+        camHome.z
+      );
     } else {
-      camera.position.set(10.0, 13.6, 16.4);
+      camera.position.copy(camHome);
     }
     camera.lookAt(camTarget);
+    syncDecor(state);
     syncUnits(state);
     syncFx(state);
     renderer.render(scene, camera);

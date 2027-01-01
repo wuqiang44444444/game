@@ -1,7 +1,8 @@
-"""Generate stylized 3D assets for 裂隙守城 and export GLB files."""
+"""Generate stylized 3D assets for 裂隙守城."""
 import math
 import os
 import bpy
+import bmesh
 from mathutils import Vector
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "models")
@@ -26,38 +27,49 @@ def mat(name, color, metallic=0.0, roughness=0.55, emission=None, emit=0.0):
 
 
 def link(obj, material):
-    if obj.data.materials:
-        obj.data.materials[0] = material
-    else:
-        obj.data.materials.append(material)
+    obj.data.materials.clear()
+    obj.data.materials.append(material)
     return obj
 
 
-def cube(name, loc, scale, material, rot=(0, 0, 0)):
+def bevel(obj, width=0.02, segments=2):
+    mod = obj.modifiers.new("bevel", "BEVEL")
+    mod.width = width
+    mod.segments = segments
+    mod.limit_method = "ANGLE"
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    return obj
+
+
+def cube(name, loc, scale, material, rot=(0, 0, 0), bev=0.015):
     bpy.ops.mesh.primitive_cube_add(location=loc, rotation=rot)
     obj = bpy.context.object
     obj.name = name
     obj.scale = scale
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-    return link(obj, material)
+    link(obj, material)
+    if bev:
+        bevel(obj, bev)
+    return obj
 
 
-def cyl(name, loc, radius, depth, material, rot=(0, 0, 0), verts=16):
+def cyl(name, loc, radius, depth, material, rot=(0, 0, 0), verts=18):
     bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=radius, depth=depth, location=loc, rotation=rot)
     obj = bpy.context.object
     obj.name = name
     return link(obj, material)
 
 
-def cone(name, loc, r1, depth, material, rot=(0, 0, 0), verts=12):
-    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, radius2=0.0, depth=depth, location=loc, rotation=rot)
+def cone(name, loc, r1, depth, material, rot=(0, 0, 0), verts=12, r2=0.0):
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, radius2=r2, depth=depth, location=loc, rotation=rot)
     obj = bpy.context.object
     obj.name = name
     return link(obj, material)
 
 
-def sphere(name, loc, radius, material, scale=(1, 1, 1)):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=radius, location=loc)
+def sphere(name, loc, radius, material, scale=(1, 1, 1), seg=18):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=12, radius=radius, location=loc)
     obj = bpy.context.object
     obj.name = name
     obj.scale = scale
@@ -65,8 +77,8 @@ def sphere(name, loc, radius, material, scale=(1, 1, 1)):
     return link(obj, material)
 
 
-def ico(name, loc, radius, material, scale=(1, 1, 1)):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=radius, location=loc)
+def ico(name, loc, radius, material, scale=(1, 1, 1), sub=2):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub, radius=radius, location=loc)
     obj = bpy.context.object
     obj.name = name
     obj.scale = scale
@@ -75,345 +87,629 @@ def ico(name, loc, radius, material, scale=(1, 1, 1)):
 
 
 def torus(name, loc, major, minor, material, rot=(0, 0, 0)):
-    bpy.ops.mesh.primitive_torus_add(location=loc, rotation=rot, major_radius=major, minor_radius=minor, major_segments=20, minor_segments=8)
+    bpy.ops.mesh.primitive_torus_add(
+        location=loc, rotation=rot, major_radius=major, minor_radius=minor,
+        major_segments=28, minor_segments=12,
+    )
     obj = bpy.context.object
     obj.name = name
     return link(obj, material)
 
 
-def join_all(name):
+def crescent(name, loc, material, radius=0.38, thick=0.045, rot=(0, 0, 0)):
+    mesh = bpy.data.meshes.new(name)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    bm = bmesh.new()
+    outer, inner = [], []
+    steps = 10
+    for i in range(steps):
+        t = i / (steps - 1)
+        ang = math.radians(-78 + 156 * t)
+        outer.append(bm.verts.new((math.sin(ang) * radius, 0.0, math.cos(ang) * radius)))
+        inner.append(bm.verts.new((math.sin(ang) * radius * 0.52, 0.0, math.cos(ang) * radius * 0.62)))
+    for i in range(steps - 1):
+        bm.faces.new((outer[i], outer[i + 1], inner[i + 1], inner[i]))
+    extruded = bmesh.ops.extrude_face_region(bm, geom=list(bm.faces))
+    verts = [e for e in extruded["geom"] if isinstance(e, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, verts=verts, vec=(0.0, thick, 0.0))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj.location = loc
+    obj.rotation_euler = rot
+    return link(obj, material)
+
+
+def roof(name, loc, w, d, material, rise=0.28):
+    cube(name, loc, (w, d, 0.045), material, bev=0.008)
+    cube(name + "_mid", (loc[0], loc[1], loc[2] + rise * 0.45), (w * 0.72, d * 0.62, 0.04), material, bev=0.006)
+    cube(name + "_ridge", (loc[0], loc[1], loc[2] + rise), (w * 0.16, d * 0.78, 0.045), material, bev=0.006)
+    for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+        cube(
+            name + "_eave",
+            (loc[0] + sx * w * 0.96, loc[1] + sy * d * 0.96, loc[2] + rise * 0.42),
+            (0.07, 0.07, 0.035),
+            material,
+            rot=(sy * 0.55, -sx * 0.55, 0),
+            bev=0.006,
+        )
+        cyl(name + "_tile", (loc[0] + sx * w * 0.42, loc[1], loc[2] + 0.03), 0.035, d * 1.7, material, rot=(math.radians(90), 0, 0), verts=8)
+
+
+def join_all(name, smooth=True):
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     bpy.ops.object.select_all(action="DESELECT")
     for o in meshes:
         o.select_set(True)
     bpy.context.view_layer.objects.active = meshes[0]
-    bpy.ops.object.join()
+    if len(meshes) > 1:
+        bpy.ops.object.join()
     obj = bpy.context.object
     obj.name = name
-    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
     bpy.context.scene.cursor.location = (0, 0, 0)
-    # Drop so the lowest point sits on z=0.
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
     bpy.context.view_layer.update()
     min_z = min((obj.matrix_world @ Vector(c)).z for c in obj.bound_box)
     obj.location.z -= min_z
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if smooth:
+        bpy.ops.object.shade_smooth()
+    else:
+        bpy.ops.object.shade_flat()
     return obj
 
 
 def export(name):
     path = os.path.join(OUT, name + ".glb")
-    bpy.ops.export_scene.gltf(
-        filepath=path,
-        export_format="GLB",
-        export_apply=True,
-        export_yup=True,
-    )
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_apply=True, export_yup=True)
     print("exported", path)
+
+
+def face(prefix, z, skin, brow, lip, eye_z=0.02):
+    white = mat(prefix + "white", (0.96, 0.95, 0.92), roughness=0.28)
+    dark = mat(prefix + "pupil", (0.04, 0.03, 0.03), roughness=0.25)
+    sphere(prefix + "eye_l", (-0.052, 0.128, z + eye_z), 0.03, white, seg=12)
+    sphere(prefix + "eye_r", (0.052, 0.128, z + eye_z), 0.03, white, seg=12)
+    sphere(prefix + "pup_l", (-0.052, 0.152, z + eye_z), 0.015, dark, seg=8)
+    sphere(prefix + "pup_r", (0.052, 0.152, z + eye_z), 0.015, dark, seg=8)
+    cube(prefix + "brow_l", (-0.055, 0.13, z + eye_z + 0.038), (0.04, 0.012, 0.01), brow, rot=(0, 0, 0.15), bev=0.002)
+    cube(prefix + "brow_r", (0.055, 0.13, z + eye_z + 0.038), (0.04, 0.012, 0.01), brow, rot=(0, 0, -0.15), bev=0.002)
+    sphere(prefix + "nose", (0, 0.145, z - 0.01), 0.028, skin, scale=(0.7, 1.0, 0.85), seg=10)
+    cube(prefix + "mouth", (0, 0.132, z - 0.055), (0.045, 0.012, 0.01), lip, bev=0.002)
+    sphere(prefix + "ear_l", (-0.145, 0.0, z), 0.035, skin, scale=(0.45, 0.7, 1.0), seg=8)
+    sphere(prefix + "ear_r", (0.145, 0.0, z), 0.035, skin, scale=(0.45, 0.7, 1.0), seg=8)
+
+
+def person(cloth, accent, skin, metal, bulk=1.0, tall=1.0, face_z=1.22, brow=None, lip=None):
+    s, h = bulk, tall
+    brow = brow or mat("brow", (0.08, 0.05, 0.04), roughness=0.6)
+    lip = lip or mat("lip", (0.45, 0.18, 0.16), roughness=0.45)
+    cube("boot_l", (-0.12 * s, 0.03, 0.07 * h), (0.085 * s, 0.15 * s, 0.07), metal, bev=0.01)
+    cube("boot_r", (0.12 * s, 0.03, 0.07 * h), (0.085 * s, 0.15 * s, 0.07), metal, bev=0.01)
+    cyl("greave_l", (-0.12 * s, 0.01, 0.22 * h), 0.07 * s, 0.22 * h, accent, verts=12)
+    cyl("greave_r", (0.12 * s, 0.01, 0.22 * h), 0.07 * s, 0.22 * h, accent, verts=12)
+    cyl("leg_l", (-0.12 * s, 0, 0.38 * h), 0.078 * s, 0.28 * h, cloth, verts=12)
+    cyl("leg_r", (0.12 * s, 0, 0.38 * h), 0.078 * s, 0.28 * h, cloth, verts=12)
+    cube("hip", (0, 0, 0.56 * h), (0.27 * s, 0.17 * s, 0.08), accent, bev=0.012)
+    cube("belt", (0, 0.01, 0.64 * h), (0.29 * s, 0.18 * s, 0.035), metal, bev=0.006)
+    cube("torso", (0, 0, 0.84 * h), (0.27 * s, 0.16 * s, 0.24 * h), cloth, bev=0.02)
+    cube("chest", (0, 0.03, 0.92 * h), (0.25 * s, 0.15 * s, 0.13), accent, bev=0.012)
+    cube("plackart", (0, 0.12, 0.9 * h), (0.16 * s, 0.04, 0.12), metal, bev=0.006)
+    cyl("neck", (0, 0, 1.08 * h), 0.055 * s, 0.08 * h, skin, verts=10)
+    sphere("head", (0, 0, face_z * h), 0.148 * s, skin, scale=(0.95, 1.02, 1.08))
+    face("face", face_z * h, skin, brow, lip)
+    cyl("arm_l", (-0.34 * s, 0, 0.82 * h), 0.058 * s, 0.38 * h, cloth, rot=(0, math.radians(18), 0), verts=12)
+    cyl("arm_r", (0.34 * s, 0, 0.82 * h), 0.058 * s, 0.38 * h, cloth, rot=(0, math.radians(-18), 0), verts=12)
+    sphere("hand_l", (-0.42 * s, 0.03, 0.6 * h), 0.052 * s, skin, seg=10)
+    sphere("hand_r", (0.42 * s, 0.03, 0.6 * h), 0.052 * s, skin, seg=10)
+    cube("shoulder_l", (-0.3 * s, 0, 1.04 * h), (0.13 * s, 0.15 * s, 0.08), accent, bev=0.01)
+    cube("shoulder_r", (0.3 * s, 0, 1.04 * h), (0.13 * s, 0.15 * s, 0.08), accent, bev=0.01)
+    sphere("pauldron_l", (-0.32 * s, 0, 1.06 * h), 0.09 * s, metal, scale=(1.15, 1.0, 0.7), seg=10)
+    sphere("pauldron_r", (0.32 * s, 0, 1.06 * h), 0.09 * s, metal, scale=(1.15, 1.0, 0.7), seg=10)
 
 
 def build_repeater():
     reset()
-    stone = mat("stone", (0.38, 0.34, 0.28), roughness=0.8)
-    wood = mat("wood", (0.42, 0.24, 0.1), roughness=0.7)
-    gold = mat("gold", (0.78, 0.58, 0.18), metallic=0.7, roughness=0.35)
-    dark = mat("dark", (0.12, 0.1, 0.08), roughness=0.6)
-    cube("base", (0, 0, 0.18), (0.72, 0.72, 0.18), stone)
-    cube("deck", (0, 0, 0.48), (0.58, 0.58, 0.12), wood)
+    stone = mat("stone", (0.48, 0.42, 0.33), roughness=0.82)
+    wood = mat("wood", (0.42, 0.23, 0.09), roughness=0.58)
+    dark = mat("darkwood", (0.16, 0.09, 0.04), roughness=0.52)
+    red = mat("lacquer", (0.62, 0.08, 0.07), roughness=0.36)
+    gold = mat("gold", (0.8, 0.6, 0.16), metallic=0.7, roughness=0.3)
+    tile = mat("tile", (0.16, 0.22, 0.2), roughness=0.48)
+    iron = mat("iron", (0.28, 0.28, 0.3), metallic=0.72, roughness=0.32)
+    cube("plinth", (0, 0, 0.08), (0.86, 0.86, 0.08), stone, bev=0.018)
+    cube("base", (0, 0, 0.24), (0.68, 0.68, 0.1), stone, bev=0.014)
+    cube("step", (0, 0.42, 0.1), (0.28, 0.16, 0.08), stone, bev=0.01)
     for x, y in ((-0.42, -0.42), (0.42, -0.42), (-0.42, 0.42), (0.42, 0.42)):
-        cube("post", (x, y, 0.95), (0.07, 0.07, 0.5), wood)
-    cube("roof", (0, 0, 1.52), (0.78, 0.62, 0.08), gold, rot=(0.18, 0, 0))
-    cube("ridge", (0, 0, 1.68), (0.18, 0.7, 0.08), gold)
-    cube("bow", (0.15, 0, 0.78), (0.42, 0.08, 0.06), dark)
-    cube("limb", (0.15, 0, 0.78), (0.06, 0.38, 0.05), dark)
-    join_all("repeater")
+        cyl("pillar", (x, y, 0.88), 0.058, 1.12, wood, verts=12)
+        cube("cap", (x, y, 1.46), (0.1, 0.1, 0.05), gold, bev=0.006)
+        cube("bracket", (x * 0.72, y * 0.72, 1.32), (0.14, 0.14, 0.035), red, bev=0.005)
+    cube("deck", (0, 0, 0.5), (0.74, 0.74, 0.045), wood, bev=0.008)
+    cube("rail_f", (0, 0.44, 0.66), (0.66, 0.03, 0.09), red, bev=0.005)
+    cube("rail_b", (0, -0.44, 0.66), (0.66, 0.03, 0.09), red, bev=0.005)
+    cube("rail_l", (-0.44, 0, 0.66), (0.03, 0.66, 0.09), red, bev=0.005)
+    cube("rail_r", (0.44, 0, 0.66), (0.03, 0.66, 0.09), red, bev=0.005)
+    roof("roof", (0, 0, 1.56), 1.02, 0.86, tile, rise=0.24)
+    cube("ridge_gold", (0, 0, 1.82), (0.18, 0.7, 0.04), gold, bev=0.005)
+    cube("banner", (-0.62, 0.08, 1.18), (0.018, 0.18, 0.32), red, bev=0.003)
+    cube("stock", (0.06, 0.04, 0.8), (0.42, 0.07, 0.05), dark, bev=0.006)
+    cube("prod", (0.3, 0.04, 0.8), (0.045, 0.5, 0.03), iron, bev=0.004)
+    cube("mag", (0.0, 0.04, 0.92), (0.18, 0.09, 0.08), wood, bev=0.006)
+    for i in range(4):
+        cyl("bolt", (0.48, 0.04, 0.74 + i * 0.028), 0.012, 0.32, iron, rot=(0, math.radians(90), 0), verts=6)
+    join_all("repeater", smooth=False)
     export("tower_repeater")
 
 
 def build_arcane():
     reset()
-    stone = mat("stone", (0.22, 0.18, 0.32), roughness=0.7)
-    crystal = mat("crystal", (0.42, 0.22, 0.85), metallic=0.15, roughness=0.22, emission=(0.4, 0.2, 0.9), emit=0.8)
-    glow = mat("glow", (0.7, 0.5, 1.0), emission=(0.55, 0.35, 1.0), emit=1.4, roughness=0.25)
-    gold = mat("gold", (0.75, 0.58, 0.22), metallic=0.65, roughness=0.35)
-    cyl("base", (0, 0, 0.16), 0.62, 0.32, stone, verts=8)
-    cyl("shaft", (0, 0, 0.7), 0.28, 0.8, stone, verts=8)
-    cone("crystal", (0, 0, 1.55), 0.32, 1.15, crystal, verts=6)
-    ico("core", (0, 0, 1.35), 0.16, glow)
-    torus("ring", (0, 0, 1.15), 0.48, 0.04, gold, rot=(math.radians(90), 0, 0))
+    stone = mat("stone", (0.3, 0.24, 0.4), roughness=0.68)
+    dark = mat("dark", (0.12, 0.09, 0.2), roughness=0.58)
+    crystal = mat("crystal", (0.48, 0.24, 0.92), metallic=0.1, roughness=0.16, emission=(0.4, 0.16, 0.95), emit=1.15)
+    glow = mat("glow", (0.78, 0.58, 1.0), emission=(0.62, 0.36, 1.0), emit=1.7, roughness=0.18)
+    gold = mat("gold", (0.74, 0.56, 0.2), metallic=0.66, roughness=0.32)
+    cyl("plinth", (0, 0, 0.1), 0.74, 0.2, dark, verts=10)
+    cyl("step", (0, 0, 0.24), 0.58, 0.1, stone, verts=10)
+    cyl("shaft", (0, 0, 0.92), 0.32, 1.28, stone, verts=12)
+    for z in (0.48, 0.88, 1.28):
+        torus("band", (0, 0, z), 0.34, 0.032, gold)
+        cube("rune", (0, 0.33, z), (0.08, 0.03, 0.1), glow, bev=0.004)
+    cube("window", (0, 0.32, 0.95), (0.12, 0.04, 0.2), glow, bev=0.005)
+    cone("spire", (0, 0, 1.92), 0.26, 0.72, crystal, verts=6)
+    ico("core", (0, 0, 1.58), 0.17, glow, sub=2)
+    for a in (0.0, 2.1, 4.2):
+        cone("shard", (math.cos(a) * 0.3, math.sin(a) * 0.3, 1.74), 0.075, 0.46, crystal, rot=(0.42, 0, a), verts=5)
+    torus("orbit", (0, 0, 1.48), 0.54, 0.022, gold, rot=(math.radians(68), 0.25, 0))
+    torus("orbit2", (0, 0, 1.62), 0.42, 0.016, crystal, rot=(math.radians(110), -0.2, 0.4))
     join_all("arcane")
     export("tower_arcane")
 
 
 def build_plasma():
     reset()
-    metal = mat("metal", (0.18, 0.24, 0.3), metallic=0.85, roughness=0.28)
-    dark = mat("dark", (0.08, 0.1, 0.14), metallic=0.7, roughness=0.35)
-    cyan = mat("cyan", (0.2, 0.85, 1.0), metallic=0.2, roughness=0.2, emission=(0.25, 0.9, 1.0), emit=3.5)
-    cube("base", (0, 0, 0.16), (0.7, 0.7, 0.16), dark)
-    cyl("body", (0, 0, 0.55), 0.38, 0.55, metal, verts=12)
-    cube("barrel", (0.55, 0, 0.62), (0.5, 0.12, 0.12), metal)
-    cyl("muzzle", (1.05, 0, 0.62), 0.1, 0.18, cyan, rot=(0, math.radians(90), 0), verts=12)
-    sphere("cell", (0, 0, 0.95), 0.18, cyan)
-    for a in (0, 2.1, 4.2):
-        cube("fin", (math.cos(a) * 0.42, math.sin(a) * 0.42, 0.55), (0.08, 0.18, 0.28), dark)
+    metal = mat("metal", (0.24, 0.3, 0.36), metallic=0.9, roughness=0.24)
+    dark = mat("dark", (0.07, 0.09, 0.12), metallic=0.78, roughness=0.3)
+    cyan = mat("cyan", (0.15, 0.82, 0.96), metallic=0.22, roughness=0.16, emission=(0.18, 0.86, 1.0), emit=2.3)
+    panel = mat("panel", (0.38, 0.46, 0.52), metallic=0.62, roughness=0.28)
+    cyl("foot", (0, 0, 0.07), 0.7, 0.14, dark, verts=12)
+    for a in (0.4, 2.5, 4.6):
+        cube("leg", (math.cos(a) * 0.42, math.sin(a) * 0.42, 0.22), (0.1, 0.1, 0.18), metal, bev=0.01)
+    cyl("base", (0, 0, 0.38), 0.4, 0.28, metal, verts=16)
+    cyl("housing", (0, 0, 0.7), 0.34, 0.36, panel, verts=16)
+    cyl("coil", (0, 0, 1.02), 0.2, 0.24, cyan, verts=16)
+    torus("ring_a", (0, 0, 0.94), 0.28, 0.028, cyan)
+    torus("ring_b", (0, 0, 1.1), 0.28, 0.028, cyan)
+    cyl("barrel", (0.58, 0, 0.72), 0.085, 0.78, metal, rot=(0, math.radians(90), 0), verts=14)
+    cyl("sleeve", (0.42, 0, 0.72), 0.12, 0.18, dark, rot=(0, math.radians(90), 0), verts=12)
+    cyl("muzzle", (1.02, 0, 0.72), 0.12, 0.14, cyan, rot=(0, math.radians(90), 0), verts=14)
+    cube("sight", (0.08, 0, 1.02), (0.08, 0.08, 0.1), dark, bev=0.006)
+    for x in (-0.4, 0.4):
+        cube("vent", (x, 0, 0.58), (0.05, 0.26, 0.18), dark, bev=0.006)
+        for i in range(3):
+            cube("slat", (x, 0, 0.5 + i * 0.06), (0.06, 0.22, 0.015), metal, bev=0)
+    cyl("antenna", (-0.22, -0.18, 1.22), 0.018, 0.42, metal, verts=8)
+    sphere("tip", (-0.22, -0.18, 1.46), 0.04, cyan, seg=10)
     join_all("plasma")
     export("tower_plasma")
 
 
 def build_frost():
     reset()
-    stone = mat("stone", (0.2, 0.32, 0.4), roughness=0.65)
-    ice = mat("ice", (0.55, 0.85, 1.0), metallic=0.05, roughness=0.12, emission=(0.4, 0.8, 1.0), emit=1.6)
-    deep = mat("deep", (0.25, 0.55, 0.85), roughness=0.2, emission=(0.2, 0.5, 0.9), emit=0.8)
-    cyl("base", (0, 0, 0.12), 0.55, 0.24, stone, verts=10)
-    cone("main", (0, 0, 1.05), 0.28, 1.5, ice, verts=6)
-    cone("side_a", (0.28, 0.1, 0.7), 0.16, 0.9, deep, rot=(0.3, 0.2, 0), verts=5)
-    cone("side_b", (-0.24, -0.16, 0.62), 0.14, 0.75, ice, rot=(-0.25, 0.15, 0), verts=5)
+    stone = mat("stone", (0.3, 0.38, 0.44), roughness=0.68)
+    wood = mat("wood", (0.3, 0.2, 0.12), roughness=0.68)
+    ice = mat("ice", (0.64, 0.9, 1.0), metallic=0.04, roughness=0.1, emission=(0.32, 0.7, 1.0), emit=0.75)
+    deep = mat("deep", (0.18, 0.46, 0.78), roughness=0.16, emission=(0.12, 0.38, 0.85), emit=0.5)
+    bone = mat("bone", (0.84, 0.8, 0.68), roughness=0.48)
+    cyl("plinth", (0, 0, 0.1), 0.62, 0.2, stone, verts=12)
+    for a in range(6):
+        ang = a * math.pi / 3
+        ico("pebble", (math.cos(ang) * 0.42, math.sin(ang) * 0.42, 0.16), 0.08, stone, sub=1)
+    cyl("totem", (0, 0, 0.72), 0.15, 1.05, wood, verts=12)
+    torus("wrap", (0, 0, 0.7), 0.17, 0.025, ice)
+    cube("mask", (0, 0.16, 0.98), (0.18, 0.06, 0.2), bone, bev=0.008)
+    sphere("eye_l", (-0.05, 0.22, 1.02), 0.032, ice, seg=8)
+    sphere("eye_r", (0.05, 0.22, 1.02), 0.032, ice, seg=8)
+    cone("main", (0, 0, 1.78), 0.28, 1.15, ice, verts=6)
+    cone("shard_a", (0.32, 0.08, 1.22), 0.13, 0.72, deep, rot=(0.35, 0.2, 0.4), verts=5)
+    cone("shard_b", (-0.3, -0.12, 1.12), 0.12, 0.64, ice, rot=(-0.3, 0.15, -0.5), verts=5)
+    cone("shard_c", (0.05, -0.32, 1.3), 0.1, 0.52, deep, rot=(-0.45, 0, 0), verts=5)
+    cone("shard_d", (-0.08, 0.3, 1.36), 0.09, 0.46, ice, rot=(0.5, 0.1, 0.2), verts=5)
+    torus("frost", (0, 0, 0.42), 0.42, 0.028, ice)
     join_all("frost")
     export("tower_frost")
 
 
 def build_beacon():
     reset()
-    wood = mat("wood", (0.4, 0.2, 0.08), roughness=0.72)
-    stone = mat("stone", (0.35, 0.3, 0.24), roughness=0.8)
-    fire = mat("fire", (1.0, 0.45, 0.1), emission=(1.0, 0.4, 0.05), emit=5.0, roughness=0.4)
-    gold = mat("gold", (0.8, 0.55, 0.15), metallic=0.5, roughness=0.4)
-    cube("base", (0, 0, 0.14), (0.62, 0.62, 0.14), stone)
-    for x, y in ((-0.28, -0.28), (0.28, -0.28), (-0.28, 0.28), (0.28, 0.28)):
-        cube("leg", (x, y, 0.85), (0.07, 0.07, 0.7), wood)
-    cube("platform", (0, 0, 1.55), (0.55, 0.55, 0.08), wood)
-    cyl("bowl", (0, 0, 1.72), 0.28, 0.16, gold, verts=12)
-    cone("flame", (0, 0, 2.05), 0.18, 0.5, fire, verts=8)
-    join_all("beacon")
+    stone = mat("stone", (0.44, 0.37, 0.28), roughness=0.78)
+    wood = mat("wood", (0.38, 0.2, 0.08), roughness=0.62)
+    red = mat("red", (0.64, 0.1, 0.08), roughness=0.42)
+    gold = mat("gold", (0.8, 0.56, 0.16), metallic=0.55, roughness=0.32)
+    fire = mat("fire", (1.0, 0.42, 0.08), emission=(1.0, 0.38, 0.05), emit=3.4, roughness=0.38)
+    ember = mat("ember", (1.0, 0.72, 0.22), emission=(1.0, 0.55, 0.1), emit=2.1)
+    cube("plinth", (0, 0, 0.08), (0.78, 0.78, 0.08), stone, bev=0.016)
+    cyl("shaft", (0, 0, 0.78), 0.32, 1.28, stone, verts=12)
+    cube("door", (0, 0.3, 0.42), (0.14, 0.04, 0.24), wood, bev=0.005)
+    for z in (0.5, 1.05):
+        torus("band", (0, 0, z), 0.33, 0.03, red)
+    cube("platform", (0, 0, 1.5), (0.68, 0.68, 0.055), wood, bev=0.008)
+    for x, y in ((-0.3, -0.3), (0.3, -0.3), (-0.3, 0.3), (0.3, 0.3)):
+        cyl("post", (x, y, 1.74), 0.035, 0.4, wood, verts=8)
+    roof("cap", (0, 0, 2.02), 0.78, 0.78, gold, rise=0.16)
+    cyl("bowl", (0, 0, 1.7), 0.22, 0.12, gold, verts=16)
+    cone("flame", (0, 0, 2.02), 0.15, 0.42, fire, verts=8)
+    sphere("ember", (0.05, 0.02, 2.16), 0.06, ember, seg=8)
+    cube("banner", (0.46, 0, 1.28), (0.018, 0.2, 0.36), red, bev=0.003)
+    join_all("beacon", smooth=False)
     export("tower_beacon")
-
-
-def humanoid(prefix, cloth, accent, skin, metal, weapon="none", bulk=1.0, tall=1.0):
-    s = bulk
-    h = tall
-    cyl(prefix + "leg_l", (-0.12 * s, 0, 0.28 * h), 0.08 * s, 0.5 * h, cloth, verts=8)
-    cyl(prefix + "leg_r", (0.12 * s, 0, 0.28 * h), 0.08 * s, 0.5 * h, cloth, verts=8)
-    cube(prefix + "torso", (0, 0, 0.78 * h), (0.28 * s, 0.18 * s, 0.28 * h), cloth)
-    cube(prefix + "belt", (0, 0, 0.58 * h), (0.3 * s, 0.2 * s, 0.05), accent)
-    sphere(prefix + "head", (0, 0, 1.18 * h), 0.16 * s, skin)
-    cyl(prefix + "arm_l", (-0.34 * s, 0, 0.78 * h), 0.06 * s, 0.42 * h, cloth, rot=(0, math.radians(12), 0), verts=8)
-    cyl(prefix + "arm_r", (0.34 * s, 0, 0.78 * h), 0.06 * s, 0.42 * h, cloth, rot=(0, math.radians(-12), 0), verts=8)
-    if weapon == "glaive":
-        cyl("haft", (0.42, 0.05, 0.95), 0.03, 1.5, metal, rot=(0.15, 0, 0), verts=8)
-        cube("blade", (0.5, 0.08, 1.7), (0.04, 0.28, 0.08), accent, rot=(0, 0, 0.4))
-    elif weapon == "staff":
-        cyl("staff", (0.38, 0.02, 0.9), 0.03, 1.45, metal, verts=8)
-        ico("orb", (0.38, 0.02, 1.68), 0.12, accent)
-    elif weapon == "fan":
-        cube("fan", (0.4, 0.05, 0.95), (0.03, 0.28, 0.22), accent, rot=(0.2, 0, 0.3))
-    elif weapon == "spear":
-        cyl("spear", (0.36, 0, 0.9), 0.025, 1.35, metal, verts=8)
-        cone("tip", (0.36, 0, 1.62), 0.05, 0.18, accent, verts=6)
-    elif weapon == "axe":
-        cyl("haft", (0.4, 0, 0.75), 0.035, 0.9, metal, verts=8)
-        cube("axe", (0.4, 0, 1.2), (0.05, 0.22, 0.16), accent)
 
 
 def build_hero_guanyu():
     reset()
-    cloth = mat("cloth", (0.12, 0.45, 0.28), roughness=0.55)
-    gold = mat("gold", (0.82, 0.62, 0.18), metallic=0.7, roughness=0.32)
-    skin = mat("skin", (0.86, 0.68, 0.52), roughness=0.55)
-    hair = mat("hair", (0.08, 0.07, 0.06), roughness=0.7)
-    humanoid("gy", cloth, gold, skin, gold, weapon="glaive", bulk=1.15, tall=1.12)
-    cube("pauldron_l", (-0.32, 0, 1.02), (0.14, 0.16, 0.08), gold)
-    cube("pauldron_r", (0.32, 0, 1.02), (0.14, 0.16, 0.08), gold)
-    cube("beard", (0, 0.12, 0.98), (0.08, 0.06, 0.22), hair)
-    cube("helm", (0, 0, 1.36), (0.18, 0.18, 0.08), gold)
+    cloth = mat("cloth", (0.08, 0.4, 0.24), roughness=0.48)
+    gold = mat("gold", (0.84, 0.64, 0.16), metallic=0.76, roughness=0.26)
+    skin = mat("skin", (0.74, 0.28, 0.2), roughness=0.46)
+    hair = mat("hair", (0.05, 0.04, 0.03), roughness=0.62)
+    blade = mat("blade", (0.78, 0.8, 0.82), metallic=0.88, roughness=0.18)
+    person(cloth, gold, skin, gold, bulk=1.2, tall=1.16, face_z=1.2)
+    cube("beard", (0, 0.15, 0.92), (0.08, 0.05, 0.34), hair, bev=0.006)
+    cube("beard2", (0, 0.16, 0.72), (0.05, 0.035, 0.16), hair, bev=0.004)
+    cube("helm", (0, 0, 1.44), (0.18, 0.18, 0.08), gold, bev=0.008)
+    cone("plume", (0, -0.02, 1.66), 0.055, 0.32, cloth, verts=8)
+    cube("cape", (0, -0.22, 0.82), (0.32, 0.035, 0.5), cloth, bev=0.008)
+    cube("sash", (0.02, 0.14, 0.7), (0.08, 0.03, 0.28), gold, bev=0.004)
+    cyl("haft", (0.52, 0.06, 1.2), 0.034, 2.25, gold, rot=(0.08, 0, 0), verts=10)
+    crescent("crescent", (0.68, 0.08, 2.15), blade, radius=0.55, thick=0.06, rot=(0.15, 0.1, 0.7))
+    cube("hook", (0.54, 0.28, 1.95), (0.035, 0.14, 0.16), blade, rot=(0.4, 0, 0.2), bev=0.003)
+    cone("spike", (0.52, 0.06, 2.38), 0.035, 0.2, blade, verts=6)
     join_all("guanyu")
     export("hero_guanyu")
 
 
 def build_hero_jaina():
     reset()
-    robe = mat("robe", (0.25, 0.48, 0.78), roughness=0.5)
-    ice = mat("ice", (0.7, 0.9, 1.0), emission=(0.45, 0.8, 1.0), emit=2.2, roughness=0.2)
-    skin = mat("skin", (0.9, 0.76, 0.66), roughness=0.5)
-    hair = mat("hair", (0.85, 0.78, 0.45), roughness=0.45)
-    humanoid("ja", robe, ice, skin, ice, weapon="staff", bulk=0.95, tall=1.05)
-    cone("skirt", (0, 0, 0.42), 0.38, 0.7, robe, verts=10)
-    sphere("hair", (0, -0.04, 1.28), 0.17, hair, scale=(1, 1.1, 0.8))
+    robe = mat("robe", (0.2, 0.4, 0.8), roughness=0.44)
+    trim = mat("trim", (0.88, 0.92, 0.96), roughness=0.38)
+    ice = mat("ice", (0.66, 0.9, 1.0), emission=(0.38, 0.76, 1.0), emit=1.35, roughness=0.16)
+    skin = mat("skin", (0.93, 0.8, 0.7), roughness=0.44)
+    hair = mat("hair", (0.92, 0.82, 0.4), roughness=0.38)
+    person(robe, trim, skin, trim, bulk=0.98, tall=1.08, face_z=1.2)
+    cone("skirt", (0, 0, 0.42), 0.42, 0.76, robe, verts=16, r2=0.22)
+    sphere("hair", (0, -0.04, 1.36), 0.17, hair, scale=(1.08, 1.18, 0.88))
+    cube("lock_l", (-0.12, 0.02, 1.18), (0.05, 0.05, 0.18), hair, bev=0.006)
+    cube("lock_r", (0.12, 0.02, 1.18), (0.05, 0.05, 0.18), hair, bev=0.006)
+    cube("mantle", (0, -0.02, 1.12), (0.34, 0.22, 0.08), trim, bev=0.008)
+    cyl("staff", (0.44, 0.04, 1.0), 0.028, 1.7, trim, verts=10)
+    ico("crystal", (0.44, 0.04, 1.9), 0.14, ice, sub=2)
+    torus("halo", (0.44, 0.04, 1.9), 0.18, 0.016, ice)
     join_all("jaina")
     export("hero_jaina")
 
 
 def build_hero_zhuge():
     reset()
-    robe = mat("robe", (0.78, 0.68, 0.38), roughness=0.5)
-    white = mat("white", (0.9, 0.88, 0.8), roughness=0.45)
-    skin = mat("skin", (0.88, 0.72, 0.58), roughness=0.5)
-    ink = mat("ink", (0.12, 0.1, 0.08), roughness=0.6)
-    humanoid("zg", robe, white, skin, ink, weapon="fan", bulk=1.0, tall=1.08)
-    cone("skirt", (0, 0, 0.4), 0.4, 0.72, robe, verts=10)
-    cube("hat", (0, 0, 1.42), (0.16, 0.16, 0.12), ink)
-    cube("hat_top", (0, 0, 1.58), (0.1, 0.1, 0.08), ink)
+    robe = mat("robe", (0.84, 0.74, 0.4), roughness=0.46)
+    white = mat("white", (0.93, 0.91, 0.84), roughness=0.4)
+    skin = mat("skin", (0.9, 0.74, 0.58), roughness=0.46)
+    ink = mat("ink", (0.08, 0.07, 0.06), roughness=0.52)
+    feather = mat("feather", (0.96, 0.94, 0.88), roughness=0.48)
+    person(robe, white, skin, ink, bulk=1.02, tall=1.1, face_z=1.2)
+    cone("skirt", (0, 0, 0.4), 0.44, 0.78, robe, verts=16, r2=0.24)
+    cube("beard", (0, 0.14, 1.04), (0.055, 0.04, 0.18), ink, bev=0.005)
+    cube("hat", (0, 0, 1.48), (0.16, 0.16, 0.1), ink, bev=0.008)
+    cube("hat_top", (0, 0, 1.66), (0.1, 0.1, 0.1), ink, bev=0.006)
+    cube("ribbon", (0, -0.12, 1.42), (0.04, 0.08, 0.16), ink, bev=0.004)
+    cube("fan", (0.5, 0.06, 1.0), (0.02, 0.32, 0.26), feather, rot=(0.12, 0, 0.2), bev=0.003)
+    for i in range(5):
+        cube("rib", (0.5, 0.06, 0.9 + i * 0.045), (0.012, 0.3, 0.01), ink, rot=(0.12, 0, 0.2), bev=0)
     join_all("zhuge")
     export("hero_zhuge")
 
 
 def build_enemy_yellow():
     reset()
-    cloth = mat("cloth", (0.55, 0.38, 0.16), roughness=0.65)
-    yellow = mat("yellow", (0.86, 0.7, 0.18), roughness=0.5)
-    skin = mat("skin", (0.8, 0.62, 0.45), roughness=0.55)
-    wood = mat("wood", (0.35, 0.22, 0.1), roughness=0.7)
-    humanoid("yl", cloth, yellow, skin, wood, weapon="spear", bulk=0.95, tall=0.95)
-    cyl("turban", (0, 0, 1.28), 0.18, 0.12, yellow, verts=10)
+    cloth = mat("cloth", (0.5, 0.34, 0.14), roughness=0.6)
+    yellow = mat("yellow", (0.92, 0.74, 0.16), roughness=0.46)
+    skin = mat("skin", (0.82, 0.62, 0.44), roughness=0.5)
+    wood = mat("wood", (0.34, 0.2, 0.08), roughness=0.62)
+    iron = mat("iron", (0.42, 0.42, 0.4), metallic=0.55, roughness=0.38)
+    person(cloth, yellow, skin, wood, bulk=0.98, tall=0.98, face_z=1.18)
+    cyl("turban", (0, 0, 1.34), 0.175, 0.13, yellow, verts=14)
+    cube("wrap", (0.13, 0.02, 1.3), (0.08, 0.1, 0.08), yellow, bev=0.006)
+    cyl("spear", (0.42, 0, 1.0), 0.022, 1.6, wood, verts=8)
+    cone("tip", (0.42, 0, 1.84), 0.05, 0.18, iron, verts=6)
+    cube("rag", (-0.24, -0.12, 0.7), (0.08, 0.04, 0.24), cloth, bev=0.005)
     join_all("yellow")
     export("enemy_yellow")
 
 
 def build_enemy_orc():
     reset()
-    skin = mat("skin", (0.28, 0.52, 0.22), roughness=0.6)
-    leather = mat("leather", (0.28, 0.16, 0.08), roughness=0.7)
-    iron = mat("iron", (0.45, 0.45, 0.42), metallic=0.6, roughness=0.4)
-    tusk = mat("tusk", (0.9, 0.86, 0.7), roughness=0.4)
-    humanoid("or", leather, iron, skin, iron, weapon="axe", bulk=1.25, tall=1.05)
-    cone("tusk_l", (-0.08, 0.14, 1.18), 0.03, 0.12, tusk, rot=(math.radians(70), 0, 0), verts=6)
-    cone("tusk_r", (0.08, 0.14, 1.18), 0.03, 0.12, tusk, rot=(math.radians(70), 0, 0), verts=6)
+    skin = mat("skin", (0.24, 0.52, 0.18), roughness=0.56)
+    leather = mat("leather", (0.28, 0.15, 0.07), roughness=0.66)
+    iron = mat("iron", (0.44, 0.44, 0.42), metallic=0.66, roughness=0.34)
+    tusk = mat("tusk", (0.92, 0.88, 0.72), roughness=0.36)
+    hair = mat("hair", (0.1, 0.07, 0.04), roughness=0.68)
+    person(leather, iron, skin, iron, bulk=1.3, tall=1.08, face_z=1.18)
+    cone("tusk_l", (-0.07, 0.15, 1.22), 0.03, 0.16, tusk, rot=(math.radians(72), 0, 0), verts=6)
+    cone("tusk_r", (0.07, 0.15, 1.22), 0.03, 0.16, tusk, rot=(math.radians(72), 0, 0), verts=6)
+    cube("mohawk", (0, -0.02, 1.44), (0.055, 0.18, 0.12), hair, bev=0.006)
+    cube("pauldron", (-0.4, 0, 1.14), (0.18, 0.18, 0.09), iron, bev=0.008)
+    cyl("haft", (0.5, 0, 0.9), 0.032, 0.95, leather, verts=8)
+    cube("axe_head", (0.5, 0, 1.38), (0.05, 0.32, 0.22), iron, bev=0.006)
+    cube("axe_bit", (0.5, 0.16, 1.38), (0.03, 0.08, 0.18), iron, bev=0.004)
     join_all("orc")
     export("enemy_orc")
 
 
 def build_enemy_mite():
     reset()
-    shell = mat("shell", (0.15, 0.7, 0.85), metallic=0.35, roughness=0.3, emission=(0.1, 0.6, 0.8), emit=0.6)
-    dark = mat("dark", (0.08, 0.2, 0.28), roughness=0.4)
-    eye = mat("eye", (0.9, 0.2, 0.3), emission=(1.0, 0.15, 0.2), emit=2.0)
-    sphere("body", (0, 0, 0.28), 0.28, shell, scale=(1.3, 0.9, 0.7))
-    sphere("head", (0.28, 0, 0.3), 0.16, dark)
-    sphere("eye_l", (0.38, 0.07, 0.36), 0.04, eye)
-    sphere("eye_r", (0.38, -0.07, 0.36), 0.04, eye)
-    for i, y in enumerate((-0.22, -0.08, 0.08, 0.22)):
-        cyl("leg_l", (-0.05, y, 0.12), 0.03, 0.28, dark, rot=(0.6, 0, 0.4 if y < 0 else -0.4), verts=6)
+    shell = mat("shell", (0.1, 0.64, 0.8), metallic=0.42, roughness=0.26, emission=(0.08, 0.45, 0.7), emit=0.35)
+    dark = mat("dark", (0.05, 0.15, 0.22), roughness=0.36)
+    eye = mat("eye", (0.95, 0.18, 0.22), emission=(1.0, 0.12, 0.15), emit=1.6)
+    glow = mat("glow", (0.4, 0.95, 1.0), emission=(0.3, 0.9, 1.0), emit=1.4)
+    sphere("abdomen", (-0.12, 0, 0.28), 0.26, shell, scale=(1.4, 0.95, 0.75))
+    sphere("thorax", (0.18, 0, 0.3), 0.18, dark, scale=(1.1, 0.9, 0.8))
+    sphere("head", (0.38, 0, 0.32), 0.13, shell)
+    sphere("eye_l", (0.46, 0.07, 0.38), 0.035, eye, seg=8)
+    sphere("eye_r", (0.46, -0.07, 0.38), 0.035, eye, seg=8)
+    cone("mand_l", (0.52, 0.06, 0.26), 0.025, 0.16, dark, rot=(math.radians(80), 0, 0.4), verts=6)
+    cone("mand_r", (0.52, -0.06, 0.26), 0.025, 0.16, dark, rot=(math.radians(80), 0, -0.4), verts=6)
+    sphere("sac", (-0.28, 0, 0.34), 0.1, glow, seg=10)
+    for y in (-0.22, -0.08, 0.08, 0.22):
+        cyl("leg", (0.02, y, 0.12), 0.025, 0.34, dark, rot=(0.75 if y > 0 else -0.75, 0.2, 0), verts=6)
+        cone("claw", (0.02, y * 1.35, 0.02), 0.02, 0.08, dark, verts=5)
     join_all("mite")
     export("enemy_mite")
 
 
 def build_enemy_iron():
     reset()
-    metal = mat("metal", (0.55, 0.58, 0.62), metallic=0.85, roughness=0.32)
-    dark = mat("dark", (0.2, 0.22, 0.25), metallic=0.7, roughness=0.4)
-    core = mat("core", (0.3, 0.85, 1.0), emission=(0.2, 0.8, 1.0), emit=2.5)
-    cube("torso", (0, 0, 0.7), (0.38, 0.28, 0.38), metal)
-    cube("head", (0, 0, 1.2), (0.24, 0.22, 0.2), dark)
-    cube("visor", (0, 0.2, 1.2), (0.16, 0.04, 0.06), core)
-    cube("arm_l", (-0.48, 0, 0.7), (0.12, 0.12, 0.4), metal)
-    cube("arm_r", (0.48, 0, 0.7), (0.12, 0.12, 0.4), metal)
-    cube("leg_l", (-0.16, 0, 0.28), (0.12, 0.14, 0.28), dark)
-    cube("leg_r", (0.16, 0, 0.28), (0.12, 0.14, 0.28), dark)
+    metal = mat("metal", (0.54, 0.58, 0.62), metallic=0.9, roughness=0.26)
+    dark = mat("dark", (0.16, 0.18, 0.22), metallic=0.78, roughness=0.34)
+    core = mat("core", (0.25, 0.85, 1.0), emission=(0.15, 0.8, 1.0), emit=1.9)
+    rust = mat("rust", (0.48, 0.28, 0.16), metallic=0.42, roughness=0.52)
+    cyl("pelvis", (0, 0, 0.42), 0.22, 0.18, dark, verts=12)
+    cyl("torso", (0, 0, 0.8), 0.28, 0.42, metal, verts=14)
+    cube("plate", (0, 0.2, 0.84), (0.28, 0.05, 0.22), rust, bev=0.008)
+    sphere("core", (0, 0.22, 0.82), 0.09, core, seg=12)
+    cube("head", (0, 0, 1.24), (0.22, 0.2, 0.18), dark, bev=0.012)
+    cube("visor", (0, 0.18, 1.24), (0.16, 0.035, 0.05), core, bev=0.003)
+    cyl("arm_l", (-0.46, 0, 0.82), 0.1, 0.42, metal, verts=12)
+    cyl("arm_r", (0.46, 0, 0.82), 0.1, 0.42, metal, verts=12)
+    sphere("joint_l", (-0.46, 0, 1.04), 0.11, dark, seg=10)
+    sphere("joint_r", (0.46, 0, 1.04), 0.11, dark, seg=10)
+    cube("fist_l", (-0.46, 0.02, 0.5), (0.14, 0.14, 0.12), dark, bev=0.008)
+    cube("fist_r", (0.46, 0.02, 0.5), (0.14, 0.14, 0.12), dark, bev=0.008)
+    cyl("leg_l", (-0.16, 0, 0.22), 0.09, 0.28, dark, verts=10)
+    cyl("leg_r", (0.16, 0, 0.22), 0.09, 0.28, dark, verts=10)
+    cube("foot_l", (-0.16, 0.04, 0.06), (0.12, 0.16, 0.05), metal, bev=0.006)
+    cube("foot_r", (0.16, 0.04, 0.06), (0.12, 0.16, 0.05), metal, bev=0.006)
     join_all("iron")
     export("enemy_iron")
 
 
 def build_enemy_mage():
     reset()
-    robe = mat("robe", (0.38, 0.22, 0.62), roughness=0.5)
-    glow = mat("glow", (0.7, 0.45, 1.0), emission=(0.65, 0.35, 1.0), emit=2.8)
-    skin = mat("skin", (0.7, 0.62, 0.75), roughness=0.5)
-    humanoid("mg", robe, glow, skin, glow, weapon="staff", bulk=0.95, tall=1.0)
-    cone("hood", (0, 0, 1.32), 0.22, 0.32, robe, verts=8)
+    robe = mat("robe", (0.36, 0.16, 0.58), roughness=0.46)
+    glow = mat("glow", (0.74, 0.42, 1.0), emission=(0.6, 0.3, 1.0), emit=1.6)
+    skin = mat("skin", (0.7, 0.58, 0.76), roughness=0.46)
+    dark = mat("dark", (0.1, 0.07, 0.16), roughness=0.48)
+    person(robe, glow, skin, dark, bulk=0.96, tall=1.02, face_z=1.18)
+    cone("skirt", (0, 0, 0.4), 0.38, 0.74, robe, verts=14, r2=0.2)
+    cone("hood", (0, -0.02, 1.4), 0.22, 0.36, robe, verts=12)
+    cyl("staff", (0.42, 0.02, 0.95), 0.025, 1.5, dark, verts=8)
+    ico("orb", (0.42, 0.02, 1.74), 0.12, glow, sub=2)
+    sphere("float", (-0.3, 0.1, 1.38), 0.075, glow, seg=10)
     join_all("mage")
     export("enemy_mage")
 
 
 def build_enemy_beast():
     reset()
-    hide = mat("hide", (0.55, 0.28, 0.12), roughness=0.7)
-    dark = mat("dark", (0.25, 0.12, 0.06), roughness=0.65)
-    horn = mat("horn", (0.85, 0.78, 0.55), roughness=0.4)
-    sphere("body", (0, 0, 0.7), 0.55, hide, scale=(1.4, 0.9, 0.9))
-    sphere("head", (0.7, 0, 0.85), 0.32, dark)
-    cone("horn_l", (0.85, 0.18, 1.15), 0.07, 0.4, horn, rot=(0.4, 0.3, 0), verts=6)
-    cone("horn_r", (0.85, -0.18, 1.15), 0.07, 0.4, horn, rot=(0.4, -0.3, 0), verts=6)
-    for x, y in ((-0.35, 0.28), (0.25, 0.28), (-0.35, -0.28), (0.25, -0.28)):
-        cyl("leg", (x, y, 0.28), 0.1, 0.5, dark, verts=8)
+    hide = mat("hide", (0.5, 0.26, 0.12), roughness=0.66)
+    dark = mat("dark", (0.22, 0.1, 0.05), roughness=0.6)
+    horn = mat("horn", (0.88, 0.8, 0.56), roughness=0.36)
+    iron = mat("iron", (0.36, 0.34, 0.32), metallic=0.6, roughness=0.38)
+    eye = mat("eye", (0.9, 0.2, 0.1), emission=(0.8, 0.15, 0.05), emit=0.8)
+    sphere("body", (0, 0, 0.74), 0.54, hide, scale=(1.5, 0.98, 0.92))
+    sphere("hump", (-0.1, 0, 1.05), 0.28, dark, scale=(1.2, 0.9, 0.7))
+    sphere("head", (0.74, 0, 0.9), 0.3, dark)
+    sphere("snout", (0.98, 0, 0.82), 0.14, hide, scale=(1.2, 0.8, 0.7))
+    sphere("eye_l", (0.94, 0.12, 1.0), 0.045, eye, seg=8)
+    sphere("eye_r", (0.94, -0.12, 1.0), 0.045, eye, seg=8)
+    cone("horn_l", (0.8, 0.2, 1.2), 0.07, 0.46, horn, rot=(0.35, 0.25, 0), verts=8)
+    cone("horn_r", (0.8, -0.2, 1.2), 0.07, 0.46, horn, rot=(0.35, -0.25, 0), verts=8)
+    cube("plate", (0.05, 0, 1.08), (0.42, 0.44, 0.08), iron, bev=0.01)
+    cyl("tail", (-0.7, 0, 0.7), 0.05, 0.4, dark, rot=(0, math.radians(70), 0), verts=8)
+    for x, y in ((-0.4, 0.32), (0.3, 0.32), (-0.4, -0.32), (0.3, -0.32)):
+        cyl("leg", (x, y, 0.28), 0.1, 0.54, dark, verts=10)
+        cube("hoof", (x, y, 0.05), (0.13, 0.15, 0.05), iron, bev=0.006)
     join_all("beast")
     export("enemy_beast")
 
 
 def build_enemy_dong():
     reset()
-    armor = mat("armor", (0.45, 0.12, 0.14), metallic=0.55, roughness=0.38)
-    gold = mat("gold", (0.8, 0.6, 0.18), metallic=0.7, roughness=0.3)
-    skin = mat("skin", (0.72, 0.52, 0.4), roughness=0.5)
-    void = mat("void", (0.35, 0.1, 0.55), emission=(0.55, 0.15, 0.85), emit=2.0)
-    humanoid("dg", armor, gold, skin, gold, weapon="axe", bulk=1.45, tall=1.25)
-    cube("cape", (0, -0.28, 0.85), (0.4, 0.06, 0.55), armor)
-    cube("crown", (0, 0, 1.62), (0.22, 0.22, 0.1), gold)
-    ico("void", (0, 0.22, 1.05), 0.12, void)
+    armor = mat("armor", (0.5, 0.1, 0.12), metallic=0.58, roughness=0.32)
+    gold = mat("gold", (0.84, 0.62, 0.16), metallic=0.76, roughness=0.26)
+    skin = mat("skin", (0.72, 0.48, 0.36), roughness=0.46)
+    void = mat("void", (0.34, 0.08, 0.58), emission=(0.52, 0.12, 0.88), emit=1.55)
+    dark = mat("dark", (0.1, 0.05, 0.07), roughness=0.48)
+    person(armor, gold, skin, gold, bulk=1.5, tall=1.3, face_z=1.2)
+    cube("cape", (0, -0.32, 0.92), (0.46, 0.045, 0.64), armor, bev=0.01)
+    cube("crown", (0, 0, 1.72), (0.24, 0.24, 0.08), gold, bev=0.008)
+    cone("spike", (0, 0, 1.9), 0.05, 0.2, gold, verts=6)
+    ico("void", (0, 0.26, 1.12), 0.13, void, sub=2)
+    cyl("haft", (0.58, 0, 1.05), 0.035, 1.15, dark, verts=8)
+    cube("axe", (0.58, 0, 1.62), (0.05, 0.34, 0.24), dark, bev=0.006)
     join_all("dong")
     export("enemy_dong")
 
 
 def build_portal():
     reset()
-    stone = mat("stone", (0.28, 0.24, 0.34), roughness=0.7)
-    rift = mat("rift", (0.45, 0.2, 0.9), emission=(0.5, 0.25, 1.0), emit=3.5, roughness=0.2)
-    cyan = mat("cyan", (0.3, 0.9, 1.0), emission=(0.2, 0.85, 1.0), emit=2.5)
-    torus("ring", (0, 0, 1.15), 0.85, 0.12, stone, rot=(math.radians(90), 0, 0))
-    torus("inner", (0, 0, 1.15), 0.62, 0.05, cyan, rot=(math.radians(90), 0, 0))
-    sphere("core", (0, 0, 1.15), 0.28, rift)
-    cube("base", (0, 0, 0.12), (0.9, 0.45, 0.12), stone)
-    cube("pillar_l", (-0.85, 0, 0.7), (0.16, 0.16, 0.7), stone)
-    cube("pillar_r", (0.85, 0, 0.7), (0.16, 0.16, 0.7), stone)
+    stone = mat("stone", (0.32, 0.27, 0.38), roughness=0.66)
+    dark = mat("dark", (0.12, 0.1, 0.16), roughness=0.58)
+    rift = mat("rift", (0.44, 0.16, 0.88), emission=(0.5, 0.18, 1.0), emit=2.3, roughness=0.18)
+    cyan = mat("cyan", (0.25, 0.85, 1.0), emission=(0.15, 0.8, 1.0), emit=1.7)
+    gold = mat("gold", (0.72, 0.54, 0.18), metallic=0.62, roughness=0.32)
+    cube("base", (0, 0, 0.1), (1.25, 0.55, 0.1), dark, bev=0.012)
+    cube("step", (0, 0.28, 0.06), (0.7, 0.22, 0.06), stone, bev=0.008)
+    cyl("pillar_l", (-0.88, 0, 0.9), 0.16, 1.5, stone, verts=10)
+    cyl("pillar_r", (0.88, 0, 0.9), 0.16, 1.5, stone, verts=10)
+    cube("cap_l", (-0.88, 0, 1.7), (0.26, 0.26, 0.08), gold, bev=0.008)
+    cube("cap_r", (0.88, 0, 1.7), (0.26, 0.26, 0.08), gold, bev=0.008)
+    torus("ring", (0, 0, 1.18), 0.8, 0.1, stone, rot=(math.radians(90), 0, 0))
+    torus("inner", (0, 0, 1.18), 0.6, 0.032, cyan, rot=(math.radians(90), 0, 0))
+    sphere("core", (0, 0, 1.18), 0.28, rift)
+    for a in range(8):
+        ang = a * math.pi / 4
+        cube("rune", (math.cos(ang) * 0.8, 0.08, 1.18 + math.sin(ang) * 0.8), (0.055, 0.03, 0.055), cyan, bev=0.003)
     join_all("portal")
     export("portal")
 
 
 def build_fortress():
     reset()
-    stone = mat("stone", (0.42, 0.36, 0.28), roughness=0.75)
-    gold = mat("gold", (0.78, 0.58, 0.18), metallic=0.55, roughness=0.35)
-    red = mat("red", (0.55, 0.12, 0.1), roughness=0.55)
-    cyan = mat("cyan", (0.25, 0.85, 1.0), emission=(0.2, 0.8, 1.0), emit=2.2)
-    cube("wall", (0, 0, 0.85), (1.15, 0.55, 0.85), stone)
-    cube("gate", (0, 0.52, 0.5), (0.32, 0.08, 0.5), red)
-    cube("roof", (0, 0, 1.85), (1.35, 0.75, 0.12), gold)
-    cube("ridge", (0, 0, 2.05), (0.2, 0.85, 0.12), gold)
-    cube("tower_l", (-1.15, 0, 1.15), (0.32, 0.32, 1.15), stone)
-    cube("tower_r", (1.15, 0, 1.15), (0.32, 0.32, 1.15), stone)
-    cone("cap_l", (-1.15, 0, 2.45), 0.38, 0.4, gold, verts=4)
-    cone("cap_r", (1.15, 0, 2.45), 0.38, 0.4, gold, verts=4)
-    sphere("core", (0, 0.35, 1.35), 0.14, cyan)
-    join_all("fortress")
+    stone = mat("stone", (0.48, 0.41, 0.32), roughness=0.72)
+    dark = mat("dark", (0.22, 0.18, 0.14), roughness=0.68)
+    gold = mat("gold", (0.8, 0.58, 0.16), metallic=0.55, roughness=0.3)
+    red = mat("red", (0.6, 0.1, 0.08), roughness=0.42)
+    cyan = mat("cyan", (0.2, 0.8, 0.95), emission=(0.15, 0.75, 1.0), emit=1.4)
+    cube("wall", (0, 0, 0.72), (1.4, 0.58, 0.72), stone, bev=0.016)
+    for x in (-1.15, -0.72, -0.28, 0.28, 0.72, 1.15):
+        cube("merlon", (x, 0, 1.52), (0.16, 0.52, 0.14), stone, bev=0.008)
+    cube("gate", (0, 0.52, 0.5), (0.34, 0.06, 0.48), red, bev=0.008)
+    cube("lintel", (0, 0.54, 1.02), (0.46, 0.08, 0.08), gold, bev=0.006)
+    roof("roof", (0, 0, 1.78), 1.62, 0.9, gold, rise=0.22)
+    cyl("tower_l", (-1.4, 0, 1.1), 0.32, 2.1, stone, verts=10)
+    cyl("tower_r", (1.4, 0, 1.1), 0.32, 2.1, stone, verts=10)
+    roof("cap_l", (-1.4, 0, 2.28), 0.52, 0.52, gold, rise=0.14)
+    roof("cap_r", (1.4, 0, 2.28), 0.52, 0.52, gold, rise=0.14)
+    sphere("core", (0, 0.3, 1.3), 0.12, cyan)
+    cube("banner_l", (-0.7, 0.42, 1.18), (0.018, 0.16, 0.32), red, bev=0.003)
+    cube("banner_r", (0.7, 0.42, 1.18), (0.018, 0.16, 0.32), red, bev=0.003)
+    cube("step", (0, 0.72, 0.08), (0.55, 0.24, 0.08), dark, bev=0.008)
+    join_all("fortress", smooth=False)
     export("fortress")
 
 
 def build_tree():
     reset()
-    bark = mat("bark", (0.28, 0.16, 0.08), roughness=0.8)
-    leaf = mat("leaf", (0.16, 0.42, 0.22), roughness=0.7)
-    leaf2 = mat("leaf2", (0.22, 0.52, 0.28), roughness=0.65)
-    cyl("trunk", (0, 0, 0.45), 0.1, 0.9, bark, verts=8)
-    cone("crown_a", (0, 0, 1.15), 0.55, 0.8, leaf, verts=8)
-    cone("crown_b", (0, 0, 1.55), 0.38, 0.6, leaf2, verts=8)
+    bark = mat("bark", (0.28, 0.16, 0.08), roughness=0.82)
+    leaf = mat("leaf", (0.12, 0.36, 0.16), roughness=0.7)
+    leaf2 = mat("leaf2", (0.18, 0.46, 0.2), roughness=0.66)
+    cyl("trunk", (0, 0, 0.42), 0.09, 0.84, bark, verts=8)
+    cyl("branch", (0.12, 0.04, 0.7), 0.03, 0.28, bark, rot=(0, math.radians(60), 0.2), verts=6)
+    ico("c1", (0, 0, 0.98), 0.44, leaf, scale=(1.18, 1.02, 0.72), sub=2)
+    ico("c2", (0.1, -0.06, 1.32), 0.34, leaf2, scale=(1.02, 1.12, 0.68), sub=1)
+    ico("c3", (-0.05, 0.05, 1.6), 0.24, leaf, scale=(0.92, 0.96, 0.72), sub=1)
     join_all("tree")
     export("tree")
 
 
+def build_tree_oak():
+    reset()
+    bark = mat("bark", (0.32, 0.2, 0.1), roughness=0.8)
+    leaf = mat("leaf", (0.2, 0.46, 0.15), roughness=0.68)
+    leaf2 = mat("leaf2", (0.3, 0.54, 0.18), roughness=0.64)
+    cyl("trunk", (0, 0, 0.48), 0.12, 0.96, bark, verts=10)
+    cyl("branch", (0.2, 0.05, 0.88), 0.04, 0.42, bark, rot=(0, math.radians(55), 0.3), verts=6)
+    cyl("branch2", (-0.16, -0.06, 0.8), 0.035, 0.34, bark, rot=(0.2, math.radians(-50), 0), verts=6)
+    ico("crown", (0, 0, 1.28), 0.5, leaf, scale=(1.18, 1.08, 0.88), sub=2)
+    ico("side", (0.3, 0.1, 1.16), 0.3, leaf2, scale=(1, 1, 0.82), sub=1)
+    ico("top", (-0.14, -0.08, 1.54), 0.28, leaf, sub=1)
+    join_all("oak")
+    export("tree_oak")
+
+
+def build_tree_dead():
+    reset()
+    bark = mat("bark", (0.22, 0.16, 0.14), roughness=0.85)
+    rift = mat("rift", (0.35, 0.2, 0.55), emission=(0.3, 0.12, 0.55), emit=0.45, roughness=0.48)
+    cyl("trunk", (0, 0, 0.58), 0.08, 1.16, bark, verts=8)
+    cyl("b1", (0.22, 0.05, 1.08), 0.035, 0.58, bark, rot=(0.2, math.radians(60), 0.2), verts=6)
+    cyl("b2", (-0.18, -0.08, 0.92), 0.03, 0.48, bark, rot=(-0.3, math.radians(-50), 0), verts=6)
+    cyl("b3", (0.05, 0.16, 1.28), 0.025, 0.38, bark, rot=(0.8, 0.2, 0), verts=6)
+    cyl("b4", (-0.08, 0.12, 1.18), 0.02, 0.28, bark, rot=(0.6, -0.4, 0.2), verts=5)
+    ico("crystal", (0.1, 0, 0.36), 0.11, rift, sub=1)
+    join_all("dead")
+    export("tree_dead")
+
+
+def build_bush():
+    reset()
+    leaf = mat("leaf", (0.16, 0.4, 0.15), roughness=0.74)
+    leaf2 = mat("leaf2", (0.26, 0.5, 0.18), roughness=0.68)
+    ico("a", (0, 0, 0.22), 0.26, leaf, scale=(1.22, 1.02, 0.72), sub=1)
+    ico("b", (0.16, 0.06, 0.2), 0.17, leaf2, sub=1)
+    ico("c", (-0.12, -0.05, 0.18), 0.14, leaf, sub=1)
+    join_all("bush")
+    export("bush")
+
+
 def build_rock():
     reset()
-    rock = mat("rock", (0.38, 0.4, 0.42), roughness=0.85)
-    ico("rock", (0, 0, 0.22), 0.32, rock, scale=(1.2, 0.9, 0.7))
+    rock = mat("rock", (0.42, 0.43, 0.4), roughness=0.88)
+    moss = mat("moss", (0.22, 0.38, 0.18), roughness=0.8)
+    ico("rock", (0, 0, 0.2), 0.32, rock, scale=(1.28, 0.92, 0.66), sub=1)
+    ico("chip", (0.22, 0.08, 0.12), 0.15, rock, scale=(1, 0.8, 0.6), sub=1)
+    ico("moss", (-0.08, 0.05, 0.28), 0.13, moss, scale=(1.1, 0.8, 0.4), sub=1)
     join_all("rock")
     export("rock")
 
 
+def build_lantern():
+    reset()
+    wood = mat("wood", (0.28, 0.14, 0.06), roughness=0.58)
+    red = mat("red", (0.72, 0.12, 0.08), roughness=0.38, emission=(0.85, 0.16, 0.05), emit=0.85)
+    gold = mat("gold", (0.76, 0.56, 0.16), metallic=0.52, roughness=0.32)
+    cyl("pole", (0, 0, 0.58), 0.035, 1.16, wood, verts=8)
+    cube("arm", (0.16, 0, 1.1), (0.18, 0.03, 0.03), wood, bev=0.003)
+    cyl("lamp", (0.32, 0, 0.92), 0.11, 0.2, red, verts=12)
+    cube("cap", (0.32, 0, 1.05), (0.13, 0.13, 0.03), gold, bev=0.003)
+    cube("base", (0.32, 0, 0.8), (0.12, 0.12, 0.025), gold, bev=0.003)
+    join_all("lantern")
+    export("lantern")
+
+
+def build_grass():
+    reset()
+    blade = mat("blade", (0.2, 0.46, 0.16), roughness=0.7)
+    blade2 = mat("blade2", (0.28, 0.52, 0.18), roughness=0.66)
+    for i, (x, y, h, m) in enumerate((
+        (0.0, 0.0, 0.22, blade),
+        (0.06, 0.04, 0.18, blade2),
+        (-0.05, 0.03, 0.16, blade),
+        (0.03, -0.05, 0.2, blade2),
+        (-0.04, -0.04, 0.14, blade),
+    )):
+        cone("g" + str(i), (x, y, h * 0.5), 0.025, h, m, rot=(0.15 * (i - 2), 0.1 * i, 0), verts=5)
+    join_all("grass")
+    export("grass")
+
+
 def build_path():
     reset()
-    stone = mat("stone", (0.45, 0.36, 0.24), roughness=0.78)
-    edge = mat("edge", (0.62, 0.5, 0.28), roughness=0.6)
-    cube("slab", (0, 0, 0.06), (0.48, 0.48, 0.06), stone)
-    cube("rim", (0, 0, 0.1), (0.5, 0.08, 0.03), edge)
-    join_all("path")
+    stone = mat("stone", (0.52, 0.44, 0.32), roughness=0.76)
+    dark = mat("dark", (0.34, 0.27, 0.18), roughness=0.8)
+    edge = mat("edge", (0.46, 0.36, 0.22), roughness=0.7)
+    cube("bed", (0, 0, 0.025), (0.49, 0.49, 0.025), dark, bev=0.004)
+    stones = (
+        (-0.24, -0.22, 0.2, 0.16, 0.12),
+        (0.04, -0.24, 0.22, 0.15, -0.08),
+        (0.26, -0.16, 0.16, 0.18, 0.18),
+        (-0.22, 0.02, 0.18, 0.2, -0.14),
+        (0.02, 0.0, 0.2, 0.18, 0.06),
+        (0.26, 0.06, 0.16, 0.16, -0.1),
+        (-0.2, 0.24, 0.2, 0.15, 0.1),
+        (0.08, 0.24, 0.22, 0.16, -0.16),
+    )
+    for i, (x, y, w, d, yaw) in enumerate(stones):
+        cube("cobble" + str(i), (x, y, 0.07), (w, d, 0.04), stone if i % 2 == 0 else edge, rot=(0, 0, yaw), bev=0.01)
+    join_all("path", smooth=False)
     export("path_tile")
 
 
@@ -423,7 +719,8 @@ if __name__ == "__main__":
         build_hero_guanyu, build_hero_jaina, build_hero_zhuge,
         build_enemy_yellow, build_enemy_orc, build_enemy_mite, build_enemy_iron,
         build_enemy_mage, build_enemy_beast, build_enemy_dong,
-        build_portal, build_fortress, build_tree, build_rock, build_path,
+        build_portal, build_fortress, build_tree, build_tree_oak, build_tree_dead,
+        build_bush, build_rock, build_lantern, build_grass, build_path,
     ]
     for fn in builders:
         fn()
