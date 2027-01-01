@@ -32,7 +32,8 @@
     </header>
 
     <div id="stage-wrap">
-      <canvas id="game" width="960" height="540"></canvas>
+      <canvas id="game"></canvas>
+      <div id="loading">正在构筑三界战场…</div>
       <aside id="hero-panel">
         <div class="hero-head">
           <div id="hero-portrait" class="portrait"></div>
@@ -109,6 +110,14 @@
 
   <script src="js/audio.js"></script>
   <script src="js/config.js"></script>
-  <script src="js/game.js"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.js",
+      "three/addons/": "./vendor/three/addons/"
+    }
+  }
+  </script>
+  <script type="module" src="js/game.js"></script>
 </body>
 </html>

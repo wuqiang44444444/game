@@ -1,12 +1,11 @@
-(function () {
-  const C = window.TD_CONFIG;
-  const SFX = window.AudioFX;
-  const canvas = document.getElementById("game");
-  const ctx = canvas.getContext("2d");
-  const W = C.COLS * C.TILE;
-  const H = C.ROWS * C.TILE;
-  canvas.width = W;
-  canvas.height = H;
+import { createView } from "./view3d.js";
+
+const C = window.TD_CONFIG;
+const SFX = window.AudioFX;
+const canvas = document.getElementById("game");
+const W = C.COLS * C.TILE;
+const H = C.ROWS * C.TILE;
+let view = null;
 
   const PATH_SET = new Set(C.PATH.map(([c, r]) => c + "," + r));
   const WAYPOINTS = C.PATH.map(([c, r]) => ({
@@ -649,18 +648,9 @@
   }
 
   function draw() {
-    ctx.save();
-    if (state.shake) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
-    drawMap();
-    drawFields();
-    for (const t of state.towers) drawTower(t);
-    for (const e of state.enemies) drawEnemy(e);
-    if (state.hero) drawHero(state.hero);
-    drawShots();
-    drawParticles();
-    drawFloats();
-    drawHover();
-    ctx.restore();
+    if (!view) return;
+    const selected = state.towers.find((t) => t.id === state.selectedTowerId) || null;
+    view.draw(state, selected);
   }
 
   function drawMap() {
@@ -931,10 +921,8 @@
   }
 
   function canvasPos(ev) {
-    const rect = canvas.getBoundingClientRect();
-    const x = ((ev.clientX - rect.left) / rect.width) * W;
-    const y = ((ev.clientY - rect.top) / rect.height) * H;
-    return { x, y, c: Math.floor(x / C.TILE), r: Math.floor(y / C.TILE) };
+    if (!view) return { x: 0, y: 0, c: -1, r: -1 };
+    return view.pick(ev.clientX, ev.clientY) || { x: 0, y: 0, c: -1, r: -1 };
   }
 
   function onCanvasClick(ev) {
@@ -1129,7 +1117,16 @@
 
   buildShop();
   syncHud();
-  requestAnimationFrame(loop);
+  createView(canvas, C, C.PATH).then((ready) => {
+    view = ready;
+    const loading = document.getElementById("loading");
+    if (loading) loading.remove();
+    requestAnimationFrame(loop);
+  }).catch((err) => {
+    const loading = document.getElementById("loading");
+    if (loading) loading.textContent = "战场加载失败";
+    console.error(err);
+  });
 
   window.TD = {
     getState() {
@@ -1164,5 +1161,5 @@
       if (t) { state.selectedTowerId = t.id; syncHud(); return true; }
       return false;
     },
+    pickAt(clientX, clientY) { return view ? view.pick(clientX, clientY) : null; },
   };
-})();

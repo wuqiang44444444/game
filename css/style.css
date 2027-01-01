@@ -37,7 +37,14 @@ button.big { padding: 12px 28px; font-size: 18px; }
 .controls { display: flex; gap: 8px; }
 
 #stage-wrap { position: relative; display: grid; grid-template-columns: 1fr 230px; gap: 10px; align-items: stretch; flex: 1; min-height: 420px; }
-#game { width: 100%; height: auto; display: block; border-radius: 14px; border: 1px solid rgba(62, 224, 255, 0.25); background: #0b1220; touch-action: none; }
+#stage-wrap { position: relative; }
+#game { width: 100%; height: min(68vh, 720px); display: block; border-radius: 14px; border: 1px solid rgba(62, 224, 255, 0.25); background: #8eabc4; touch-action: none; }
+#loading { position: absolute; left: 18px; top: 18px; z-index: 3; padding: 8px 12px; border-radius: 10px; background: rgba(8,12,22,0.82); border: 1px solid var(--line); }
+#world-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.hp3d { position: absolute; width: 42px; height: 6px; margin-left: -21px; background: #1a1020; border-radius: 99px; overflow: hidden; }
+.hp3d i { display: block; height: 100%; background: #3dcc8a; }
+.tag3d, .float3d { position: absolute; transform: translate(-50%, -100%); font-size: 12px; font-weight: 700; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.tag3d.hero { color: #e8c36a; }
 #hero-panel { border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .hero-head { display: flex; gap: 10px; align-items: center; }
 .portrait { width: 52px; height: 52px; border-radius: 12px; border: 1px solid var(--gold); background: #1a2236 center/cover; }
